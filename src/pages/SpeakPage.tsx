@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Bot, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react'
+import { ALL_PHRASES, DIALOGUES } from '../data/mockData'
+import { EVENT_RECORD, EVENT_TOGGLE_PLAY, useActiveMinutes } from '../hooks'
+import { MicRecorder, playAudioUrl } from '../lib/recorder'
+import { cancelSpeech, isDictationSupported, speak, startDictation } from '../lib/speech'
+import {
+  aiModeLabel,
+  chat,
+  getAiMode,
+  SCENARIOS,
+  type AiMode,
+  type ChatMessage
+} from '../services/aiService'
+import { useAppStore } from '../store/useAppStore'
+
+type Tab = 'shadowing' | 'roleplay'
+
+export default function SpeakPage() {
+  const [tab, setTab] = useState<Tab>('shadowing')
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="mb-1 text-2xl font-semibold">Gimnasio de Habla</h1>
+      <p className="mb-6 text-sm text-neutral-400">
+        Imita a un nativo (Shadowing) o conversa con tu tutor de IA.
+      </p>
+      <div className="mb-6 flex w-fit overflow-hidden rounded-full border border-surface-border text-sm">
+        <button
+          onClick={() => setTab('shadowing')}
+          className={`px-5 py-1.5 ${tab === 'shadowing' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
+        >
+          Shadowing
+        </button>
+        <button
+          onClick={() => setTab('roleplay')}
+          className={`px-5 py-1.5 ${tab === 'roleplay' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
+        >
+          Roleplay con IA
+        </button>
+      </div>
+      {tab === 'shadowing' ? <Shadowing /> : <Roleplay />}
+    </div>
+  )
+}
+
+// ============================ SHADOWING ============================
+
+function Shadowing() {
+  const shadowText = useAppStore((s) => s.shadowText)
+  const setShadowText = useAppStore((s) => s.setShadowText)
+  const logShadow = useAppStore((s) => s.logShadow)
+  const [compared, setCompared] = useState(false)
+  const [rated, setRated] = useState(false)
+
+  const options = useMemo(() => {
+    const base = [
+      ...ALL_PHRASES.filter((p) => p.category === 'frecuente').map((p) => p.en),
+      ...DIALOGUES.flatMap((d) => d.lines.map((l) => l.en))
+    ]
+    return shadowText ? [shadowText, ...base.filter((t) => t !== shadowText)] : base
+  }, [shadowText])
+
+  const [text, setText] = useState(options[0])
+  const [recording, setRecording] = useState(false)
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const recorderRef = useRef<MicRecorder | null>(null)
+  const urlRef = useRef<string | null>(null)
+
+  const pulse = useActiveMinutes('speaking', recording || busy)
+
+  // Una frase enviada desde el Importador se selecciona automáticamente.
+  useEffect(() => {
+    if (shadowText) {
+      setText(shadowText)
+      setShadowText(null)
+    }
+  }, [shadowText, setShadowText])
+
+  useEffect(() => {
+    urlRef.current = audioUrl
+  }, [audioUrl])
+
+  useEffect(
+    () => () => {
+      recorderRef.current?.cancel()
+      cancelSpeech()
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+    },
+    []
+  )
+
+  const playNative = useCallback(async () => {
+    pulse()
+    setBusy(true)
+    await speak(text, 'en-US', 1)
+    setBusy(false)
+  }, [text, pulse])
+
+  const toggleRecord = useCallback(async () => {
+    pulse()
+    setError(null)
+    if (recording) {
+      try {
+        const url = await recorderRef.current?.stop()
+        if (url) {
+          if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+          setAudioUrl(url)
+        }
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'No se pudo detener la grabación.')
+      }
+      setRecording(false)
+      return
+    }
+    try {
+      cancelSpeech()
+      const rec = new MicRecorder()
+      await rec.start()
+      recorderRef.current = rec
+      setRecording(true)
+    } catch {
+      setError('No se pudo acceder al micrófono. Revisa los permisos de Windows (Configuración > Privacidad > Micrófono).')
+    }
+  }, [recording, pulse])
+
+  const compare = useCallback(async () => {
+    if (!audioUrl) return
+    pulse()
+    setBusy(true)
+    await speak(text, 'en-US', 1)
+    await playAudioUrl(audioUrl)
+    setBusy(false)
+    setCompared(true)
+    setRated(false)
+  }, [audioUrl, text, pulse])
+
+  // Atajos: R = grabar / detener, Espacio = escuchar al nativo
+  useEffect(() => {
+    const onRecord = () => void toggleRecord()
+    const onPlay = () => void playNative()
+    window.addEventListener(EVENT_RECORD, onRecord)
+    window.addEventListener(EVENT_TOGGLE_PLAY, onPlay)
+    return () => {
+      window.removeEventListener(EVENT_RECORD, onRecord)
+      window.removeEventListener(EVENT_TOGGLE_PLAY, onPlay)
+    }
+  }, [toggleRecord, playNative])
+
+  return (
+    <div className="space-y-5">
+      <select
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setAudioUrl(null)
+          setCompared(false)
+        }}
+        className="w-full rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm outline-none focus:border-accent"
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o.length > 90 ? o.slice(0, 90) + '…' : o}
+          </option>
+        ))}
+      </select>
+
+      <div className="rounded-xl border border-surface-border bg-surface-card p-8 text-center">
+        <p className="text-2xl font-medium leading-relaxed">{text}</p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <button
+            onClick={() => void playNative()}
+            disabled={busy || recording}
+            className="flex items-center gap-2 rounded-full border border-surface-border px-5 py-2 hover:bg-surface-hover disabled:opacity-40"
+          >
+            <Volume2 size={18} /> 1. Escuchar (Espacio)
+          </button>
+          <button
+            onClick={() => void toggleRecord()}
+            disabled={busy}
+            className={`flex items-center gap-2 rounded-full px-5 py-2 font-medium text-white disabled:opacity-40 ${
+              recording ? 'animate-pulse bg-red-600' : 'bg-speak/80 hover:bg-speak'
+            }`}
+          >
+            {recording ? <Square size={18} /> : <Mic size={18} />}
+            {recording ? 'Detener (R)' : '2. Grabar mi voz (R)'}
+          </button>
+          <button
+            onClick={() => void compare()}
+            disabled={!audioUrl || busy || recording}
+            className="flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2 font-medium text-white hover:opacity-90 disabled:opacity-40"
+          >
+            <Play size={18} /> 3. Comparar
+          </button>
+        </div>
+        {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+        {compared && !busy && (
+          <div className="mt-5">
+            {rated ? (
+              <p className="text-sm text-green-400">¡Registrado! Sigue practicando.</p>
+            ) : (
+              <>
+                <p className="mb-2 text-sm text-neutral-300">¿Qué tan parecido sonó a tu modelo?</p>
+                <div className="flex justify-center gap-2">
+                  {([
+                    [1, 'Mejorable'],
+                    [2, 'Bien'],
+                    [3, 'Muy parecido']
+                  ] as [1 | 2 | 3, string][]).map(([r, label]) => (
+                    <button
+                      key={r}
+                      onClick={() => {
+                        logShadow(text, r)
+                        setRated(true)
+                      }}
+                      className="rounded-full border border-surface-border px-4 py-1.5 text-sm hover:bg-surface-hover"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {audioUrl && !error && (
+          <p className="mt-4 text-xs text-neutral-500">
+            «Comparar» reproduce al nativo y luego tu grabación. Fíjate en el ritmo y la entonación.
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
+
+// ============================ ROLEPLAY ============================
+
+function Roleplay() {
+  const [scenarioId, setScenarioId] = useState(SCENARIOS[0].id)
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    { role: 'assistant', content: SCENARIOS[0].opening }
+  ])
+  const [input, setInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [voiceOn, setVoiceOn] = useState(true)
+  const [listening, setListening] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const stopDictationRef = useRef<(() => void) | null>(null)
+  const endRef = useRef<HTMLDivElement | null>(null)
+  const [mode, setMode] = useState<AiMode>('mock')
+
+  const pulse = useActiveMinutes('speaking', loading)
+
+  useEffect(() => {
+    void getAiMode().then(setMode)
+  }, [])
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }, [messages, loading])
+
+  useEffect(
+    () => () => {
+      stopDictationRef.current?.()
+      cancelSpeech()
+    },
+    []
+  )
+
+  const reset = (id: string) => {
+    const sc = SCENARIOS.find((s) => s.id === id) ?? SCENARIOS[0]
+    cancelSpeech()
+    setScenarioId(id)
+    setMessages([{ role: 'assistant', content: sc.opening }])
+    setNotice(null)
+  }
+
+  const send = async () => {
+    const content = input.trim()
+    if (!content || loading) return
+    pulse()
+    const next: ChatMessage[] = [...messages, { role: 'user', content }]
+    setMessages(next)
+    setInput('')
+    setLoading(true)
+    setNotice(null)
+    let reply: string
+    try {
+      reply = await chat(next, scenario)
+    } catch (e) {
+      reply = 'Sorry, I had a problem. Can you say that again?'
+      setNotice(`No se pudo contactar a la IA (${e instanceof Error ? e.message : 'error'}).`)
+    }
+    setMessages([...next, { role: 'assistant', content: reply }])
+    setLoading(false)
+    if (voiceOn) void speak(reply.replace(/\([^)]*\)/g, ''), 'en-US', 0.9)
+  }
+
+  const toggleDictation = () => {
+    if (listening) {
+      stopDictationRef.current?.()
+      return
+    }
+    setNotice(null)
+    setListening(true)
+    stopDictationRef.current = startDictation(
+      (t) => setInput((cur) => (cur ? cur + ' ' : '') + t),
+      (m) => setNotice(m),
+      () => setListening(false)
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <select
+          value={scenarioId}
+          onChange={(e) => reset(e.target.value)}
+          className="rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm outline-none focus:border-accent"
+        >
+          {SCENARIOS.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.title}
+            </option>
+          ))}
+        </select>
+        <span className="flex items-center gap-1.5 text-xs text-neutral-500">
+          <Bot size={14} /> {aiModeLabel(mode)}
+        </span>
+        <button
+          onClick={() => {
+            cancelSpeech()
+            setVoiceOn((v) => !v)
+          }}
+          title="Leer respuestas en voz alta"
+          className="ml-auto rounded-md border border-surface-border p-2 text-neutral-300 hover:bg-surface-hover"
+        >
+          {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+        </button>
+      </div>
+
+      <p className="mb-3 text-xs text-neutral-500">
+        Salvavidas: si te bloqueas, mezcla español. Ej.: «I need to buy a... cargador».
+      </p>
+
+      <div className="mb-3 h-[360px] space-y-3 overflow-y-auto rounded-xl border border-surface-border bg-surface-card p-4">
+        {messages.map((m, i) => (
+          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+            <div
+              className={`max-w-[80%] select-text rounded-2xl px-4 py-2 text-sm ${
+                m.role === 'user' ? 'bg-accent-strong text-white' : 'bg-surface-hover'
+              }`}
+            >
+              {m.content}
+            </div>
+          </div>
+        ))}
+        {loading && <div className="text-sm text-neutral-500">Escribiendo…</div>}
+        <div ref={endRef} />
+      </div>
+
+      {notice && <p className="mb-2 text-xs text-yellow-400">{notice}</p>}
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void send()
+        }}
+        className="flex gap-2"
+      >
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Escribe en inglés (o con palabras en español)…"
+          className="flex-1 select-text rounded-md border border-surface-border bg-surface-card px-4 py-2.5 text-sm outline-none focus:border-accent"
+        />
+        {isDictationSupported() && (
+          <button
+            type="button"
+            onClick={toggleDictation}
+            title="Dictar por voz"
+            className={`rounded-md border border-surface-border px-3 ${listening ? 'bg-red-600 text-white' : 'hover:bg-surface-hover'}`}
+          >
+            {listening ? <MicOff size={18} /> : <Mic size={18} />}
+          </button>
+        )}
+        <button
+          type="submit"
+          disabled={loading || !input.trim()}
+          className="flex items-center gap-2 rounded-md bg-accent-strong px-4 font-medium text-white hover:opacity-90 disabled:opacity-40"
+        >
+          <Send size={16} /> Enviar
+        </button>
+      </form>
+    </div>
+  )
+}

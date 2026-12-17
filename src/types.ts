@@ -1,0 +1,95 @@
+export type PageId = 'today' | 'ear' | 'phrases' | 'speak' | 'import' | 'deck'
+
+export type Interest = 'gaming' | 'tech' | 'streaming' | 'daily'
+
+export type GoalId = 'ear' | 'phrases' | 'speaking'
+
+export type Difficulty = 'hard' | 'good' | 'easy'
+
+export interface Phrase {
+  id: string
+  en: string
+  es: string
+  category: 'frecuente' | 'conector'
+  interests: Interest[]
+}
+
+export interface DialogueLine {
+  speaker: string
+  en: string
+  es: string
+}
+
+export interface ComprehensionQuestion {
+  question: string
+  options: string[]
+  correctIndex: number
+}
+
+export interface Dialogue {
+  id: string
+  title: string
+  interest: Interest
+  durationSec: number
+  lines: DialogueLine[]
+  /** Diccionario palabra (minúsculas) -> traducción al español */
+  dictionary: Record<string, string>
+  questions: ComprehensionQuestion[]
+}
+
+export interface SavedWord {
+  word: string
+  translation: string
+  addedAt: number
+}
+
+/** Estado de repetición espaciada de una frase (estilo SM-2 simplificado). */
+export interface CardState {
+  phraseId: string
+  intervalDays: number
+  ease: number
+  dueDate: string // YYYY-MM-DD
+  reviews: number
+}
+
+export interface DayProgress {
+  ear: number
+  phrases: number
+  speaking: number
+}
+
+export interface ImportedLesson {
+  id: string
+  title: string
+  sentences: string[]
+  createdAt: number
+}
+
+export interface ShadowEntry {
+  date: string
+  text: string
+  rating: 1 | 2 | 3
+}
+
+export const GOAL_MINUTES = 10
+
+declare global {
+  interface Window {
+    electronAPI?: {
+      storage: {
+        get: (key: string) => Promise<string | null>
+        set: (key: string, value: string) => Promise<boolean>
+        remove: (key: string) => Promise<boolean>
+      }
+      ai: {
+        mode: () => Promise<'claude' | 'gemini' | 'mock'>
+        chat: (
+          messages: { role: 'user' | 'assistant'; content: string }[],
+          system: string,
+          maxTokens?: number
+        ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
+      }
+      appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
+    }
+  }
+}

@@ -1,0 +1,127 @@
+import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+import { aiChat, aiMode, type AiMessage } from './ai'
+
+const DEV_URL = process.env.VITE_DEV_SERVER_URL
+const RENDERER_DIST = path.join(__dirname, '../dist')
+
+let mainWindow: BrowserWindow | null = null
+
+/** Archivo JSON local en %APPDATA%\FluentFast\fluentfast-data.json */
+function dataFile(): string {
+  return path.join(app.getPath('userData'), 'fluentfast-data.json')
+}
+
+function readAll(): Record<string, string> {
+  try {
+    const raw = fs.readFileSync(dataFile(), 'utf-8')
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {}
+  } catch {
+    return {}
+  }
+}
+
+function writeAll(data: Record<string, string>): void {
+  const file = dataFile()
+  fs.mkdirSync(path.dirname(file), { recursive: true })
+  const tmp = file + '.tmp'
+  fs.writeFileSync(tmp, JSON.stringify(data), 'utf-8')
+  fs.renameSync(tmp, file)
+}
+
+function registerIpc(): void {
+  ipcMain.handle('storage:get', (_e, key: string): string | null => {
+    const data = readAll()
+    return typeof data[key] === 'string' ? data[key] : null
+  })
+  ipcMain.handle('storage:set', (_e, key: string, value: string): boolean => {
+    const data = readAll()
+    data[key] = String(value)
+    writeAll(data)
+    return true
+  })
+  ipcMain.handle('storage:remove', (_e, key: string): boolean => {
+    const data = readAll()
+    delete data[key]
+    writeAll(data)
+    return true
+  })
+  ipcMain.handle('ai:mode', () => aiMode())
+  ipcMain.handle('ai:chat', (_e, messages: AiMessage[], system: string, maxTokens?: number) =>
+    aiChat(messages, system, typeof maxTokens === 'number' ? maxTokens : 300)
+  )
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    platform: process.platform,
+    dataPath: dataFile()
+  }))
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 1200,
+    height: 780,
+    minWidth: 960,
+    minHeight: 640,
+    backgroundColor: '#202020',
+    title: 'FluentFast',
+    icon: path.join(__dirname, '../build/icon.png'),
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { color: '#1b1b1b', symbolColor: '#ffffff', height: 36 },
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  })
+
+  mainWindow.setMenuBarVisibility(false)
+
+  // Enlaces externos se abren en el navegador, nunca dentro de la app.
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://') || url.startsWith('http://')) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  if (DEV_URL) {
+    void mainWindow.loadURL(DEV_URL)
+  } else {
+    void mainWindow.loadFile(path.join(RENDERER_DIST, 'index.html'))
+  }
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+}
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    if (mainWindow) {
+      if (mainWindow.isMinimized()) mainWindow.restore()
+      mainWindow.focus()
+    }
+  })
+
+  void app.whenReady().then(() => {
+    // Solo se concede el micrófono (necesario para Shadowing y Roleplay).
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(permission === 'media')
+    })
+    registerIpc()
+    createWindow()
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    })
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}
