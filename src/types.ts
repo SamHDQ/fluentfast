@@ -89,6 +89,7 @@ declare global {
           maxTokens?: number
         ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
       }
+      tts: { voices: () => Promise<string[]> }
       appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
     }
   }

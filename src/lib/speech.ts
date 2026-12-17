@@ -42,6 +42,26 @@ export function cancelSpeech(): void {
   synth?.cancel()
 }
 
+let voiceListPromise: Promise<string[]> | null = null
+
+/** Voces instaladas en el sistema ("es-MX|Nombre"). Vacío si no se pueden consultar. */
+export function getInstalledVoices(): Promise<string[]> {
+  if (!voiceListPromise) {
+    const viaMain = window.electronAPI?.tts?.voices()
+    voiceListPromise = (
+      viaMain ?? Promise.resolve(voices.map((v) => `${v.lang}|${v.name}`))
+    ).catch(() => [])
+  }
+  return voiceListPromise
+}
+
+/** true / false si se sabe; null si no se pudo consultar la lista de voces. */
+export async function hasVoiceFor(prefix: 'es' | 'en'): Promise<boolean | null> {
+  const list = await getInstalledVoices()
+  if (list.length === 0) return null
+  return list.some((v) => v.toLowerCase().startsWith(prefix))
+}
+
 /** Espera `ms` milisegundos. */
 export function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))

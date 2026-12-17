@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFile } from 'node:child_process'
 import { aiChat, aiMode, type AiMessage } from './ai'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
@@ -31,7 +32,38 @@ function writeAll(data: Record<string, string>): void {
   fs.renameSync(tmp, file)
 }
 
+let voicesCache: string[] | null = null
+
+/** Voces SAPI instaladas en Windows (Electron no las expone en speechSynthesis.getVoices). */
+function listWindowsVoices(): Promise<string[]> {
+  if (voicesCache) return Promise.resolve(voicesCache)
+  if (process.platform !== 'win32') return Promise.resolve([])
+  const script =
+    'Add-Type -AssemblyName System.Speech; ' +
+    '(New-Object System.Speech.Synthesis.SpeechSynthesizer).GetInstalledVoices() | ' +
+    "ForEach-Object { $_.VoiceInfo.Culture.Name + '|' + $_.VoiceInfo.Name }"
+  return new Promise((resolve) => {
+    execFile(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { windowsHide: true, timeout: 15000 },
+      (err, stdout) => {
+        if (err) {
+          resolve([])
+          return
+        }
+        voicesCache = stdout
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+        resolve(voicesCache)
+      }
+    )
+  })
+}
+
 function registerIpc(): void {
+  ipcMain.handle('tts:voices', () => listWindowsVoices())
   ipcMain.handle('storage:get', (_e, key: string): string | null => {
     const data = readAll()
     return typeof data[key] === 'string' ? data[key] : null

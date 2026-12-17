@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, Headphones, Pause, Play, Volume2 } from 'lucide-react'
 import { ALL_PHRASES } from '../data/mockData'
 import { EVENT_TOGGLE_PLAY, useActiveMinutes } from '../hooks'
-import { cancelSpeech, sleep, speak } from '../lib/speech'
+import { cancelSpeech, hasVoiceFor, sleep, speak } from '../lib/speech'
 import { todayKey } from '../lib/dates'
 import { useAppStore } from '../store/useAppStore'
 import type { Difficulty, Phrase } from '../types'
@@ -185,6 +185,15 @@ function HandsFree({ pool }: { pool: Phrase[] }) {
   const [index, setIndex] = useState(0)
   const [stage, setStage] = useState<'es' | 'think' | 'en' | 'repeat'>('es')
   const runRef = useRef(0)
+  const [esVoice, setEsVoice] = useState<boolean | null>(null)
+  const esVoiceRef = useRef<boolean | null>(null)
+
+  useEffect(() => {
+    void hasVoiceFor('es').then((v) => {
+      setEsVoice(v)
+      esVoiceRef.current = v
+    })
+  }, [])
 
   useActiveMinutes('phrases', running)
 
@@ -203,7 +212,9 @@ function HandsFree({ pool }: { pool: Phrase[] }) {
       const p = pool[i % pool.length]
       setIndex(i % pool.length)
       setStage('es')
-      await speak(p.es, 'es-ES', 1)
+      // Sin voz en español instalada no se lee (una voz inglesa la pronunciaría mal): se muestra en pantalla.
+      if (esVoiceRef.current === false) await sleep(2500)
+      else await speak(p.es, 'es-ES', 1)
       if (!alive()) return
       setStage('think')
       await sleep(3000)
@@ -240,6 +251,12 @@ function HandsFree({ pool }: { pool: Phrase[] }) {
   return (
     <div className="rounded-xl border border-surface-border bg-surface-card p-10 text-center">
       <Headphones className="mx-auto mb-4 text-phrases" size={28} />
+      {esVoice === false && (
+        <p className="mb-4 rounded-md bg-yellow-500/10 p-3 text-left text-xs text-yellow-300">
+          No hay una voz en español instalada en Windows, así que la frase en español se muestra en pantalla
+          pero no se lee. Puedes agregar una en Configuración &gt; Hora e idioma &gt; Voz.
+        </p>
+      )}
       <p className="mb-6 text-sm text-neutral-400">
         Bucle continuo: español → pausa 3 s → inglés → pausa 3 s. Puedes minimizar la ventana y seguir usando la PC.
       </p>

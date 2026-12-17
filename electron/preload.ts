@@ -16,6 +16,9 @@ const api = {
     ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
       ipcRenderer.invoke('ai:chat', messages, system, maxTokens)
   },
+  tts: {
+    voices: (): Promise<string[]> => ipcRenderer.invoke('tts:voices')
+  },
   appInfo: (): Promise<{ version: string; platform: string; dataPath: string }> =>
     ipcRenderer.invoke('app:info')
 }
