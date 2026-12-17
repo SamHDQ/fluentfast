@@ -1,0 +1,143 @@
+// Comprobaciones de la app empaquetada mediante el protocolo de depuración (CDP).
+// Lo lanza scripts/hidden-test.ps1; variables: FF_DEBUG_PORT, FF_SCREENSHOT_DIR.
+import fs from 'node:fs'
+import path from 'node:path'
+
+const PORT = process.env.FF_DEBUG_PORT || '9333'
+const SHOT_DIR = process.env.FF_SCREENSHOT_DIR
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+let page
+for (let i = 0; i < 40 && !page; i++) {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()
+    page = targets.find((t) => t.type === 'page')
+  } catch {
+    /* la app aún arranca */
+  }
+  if (!page) await sleep(500)
+}
+if (!page) {
+  console.log('FAIL  la app no abrió una página de depuración')
+  process.exit(1)
+}
+
+const ws = new WebSocket(page.webSocketDebuggerUrl)
+await new Promise((r) => (ws.onopen = r))
+let nextId = 0
+const waiting = new Map()
+const issues = []
+ws.onmessage = (m) => {
+  const d = JSON.parse(m.data)
+  if (d.id && waiting.has(d.id)) {
+    waiting.get(d.id)(d)
+    waiting.delete(d.id)
+  } else if (d.method === 'Runtime.exceptionThrown') {
+    issues.push('excepción: ' + (d.params.exceptionDetails.exception?.description ?? d.params.exceptionDetails.text))
+  } else if (d.method === 'Log.entryAdded' && ['error', 'warning'].includes(d.params.entry.level)) {
+    issues.push(`log ${d.params.entry.level}: ${d.params.entry.text}`)
+  } else if (d.method === 'Runtime.consoleAPICalled' && d.params.type === 'error') {
+    issues.push('console.error: ' + d.params.args.map((a) => a.value ?? a.description).join(' '))
+  }
+}
+const send = (method, params = {}) =>
+  new Promise((resolve) => {
+    const id = ++nextId
+    waiting.set(id, resolve)
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+const ev = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
+  if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'error')
+  return r.result.result.value
+}
+const click = (selectorText, scope = 'button') =>
+  ev(`(() => { const b=[...document.querySelectorAll('${scope}')].find(x=>x.innerText.trim()===${JSON.stringify(selectorText)}); if(!b) return false; b.click(); return true })()`)
+
+await send('Runtime.enable')
+await send('Log.enable')
+await send('Page.enable')
+await sleep(2000)
+
+let failed = 0
+const check = (name, ok, detail = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  -> ' + detail : ''}`)
+}
+const shot = async (name) => {
+  if (!SHOT_DIR) return
+  try {
+    fs.mkdirSync(SHOT_DIR, { recursive: true })
+    const r = await send('Page.captureScreenshot', { format: 'png' })
+    if (r.result?.data) fs.writeFileSync(path.join(SHOT_DIR, name + '.png'), Buffer.from(r.result.data, 'base64'))
+  } catch {
+    /* las capturas son opcionales */
+  }
+}
+
+// --- Arranque y puente seguro ---
+check('Título de la ventana', (await ev('document.title')) === 'FluentFast')
+check('electronAPI expuesto', await ev('!!window.electronAPI'))
+const info = await ev('window.electronAPI.appInfo()')
+check('Versión y plataforma', !!info.version && info.platform === 'win32', `v${info.version}`)
+check('Sin Node en el renderer', (await ev("typeof require === 'undefined' && typeof process === 'undefined'")) === true)
+const csp = await ev("document.querySelector('meta[http-equiv=Content-Security-Policy]')?.content ?? ''")
+check('CSP activa', csp.includes("script-src 'self'"))
+
+// --- Guardado local ---
+const rt = await ev("(async()=>{await window.electronAPI.storage.set('t','ok');const v=await window.electronAPI.storage.get('t');await window.electronAPI.storage.remove('t');return v})()")
+check('Guardado en archivo JSON (ida y vuelta)', rt === 'ok')
+
+// --- Navegación por las 6 pantallas ---
+const pages = { Hoy: 'Hoy', Oído: 'Entrenamiento de Oído', Frases: 'Frases y Conectores', Hablar: 'Gimnasio de Habla', Importar: 'Importar contenido real', 'Mi mazo': 'Mi mazo' }
+for (const [nav, title] of Object.entries(pages)) {
+  await click(nav, 'nav button')
+  await sleep(350)
+  const h1 = await ev("document.querySelector('main h1')?.innerText ?? ''")
+  check(`Pantalla ${nav}`, h1 === title, h1)
+  await shot('pantalla-' + nav.replace(/\s+/g, '-'))
+}
+
+// --- Flujo: importar, clic en palabra y guardar en el mazo ---
+await click('Importar', 'nav button')
+await sleep(300)
+await ev(`(() => { const t=document.querySelector('textarea'); const set=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set; set.call(t,'Welcome back, everyone. Today we are going to play a new game!'); t.dispatchEvent(new Event('input',{bubbles:true})) })()`)
+await click('Crear lección')
+await sleep(400)
+check('Importador crea la lección', (await ev("document.querySelectorAll('main ol li').length")) === 2)
+await ev("[...document.querySelectorAll('main ol li span')].find(s=>s.innerText==='welcome' || s.innerText==='Welcome')?.click()")
+await sleep(500)
+check('Clic en palabra muestra traducción', (await ev("document.body.innerText.includes('bienvenido')")) === true)
+await click('Guardar en mi mazo')
+await sleep(300)
+await click('Mi mazo', 'nav button')
+await sleep(300)
+check('Palabra guardada aparece en Mi mazo', (await ev("document.querySelector('main').innerText.includes('bienvenido')")) === true)
+
+// --- Roleplay en modo simulado (Spanglish) ---
+await click('Hablar', 'nav button')
+await sleep(300)
+await click('Roleplay con IA')
+await sleep(300)
+await ev(`(() => { const i=document.querySelector('main input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'I need to buy a cargador'); i.dispatchEvent(new Event('input',{bubbles:true})) })()`)
+// Silenciar la lectura en voz alta de las respuestas para que la prueba no suene.
+await ev("document.querySelector('button[title=\"Leer respuestas en voz alta\"]')?.click()")
+await click('Enviar')
+await sleep(1500)
+const reply = await ev('document.querySelector("main").innerText')
+check('Salvavidas Spanglish traduce (cargador = charger)', reply.includes('cargador = charger'))
+await shot('roleplay')
+
+// --- Voz y micrófono ---
+const voices = await ev('window.electronAPI.tts.voices()')
+check('Voces de Windows detectadas', Array.isArray(voices) && voices.length > 0, voices.join(', '))
+check('Micrófono concedido', (await ev("navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{s.getTracks().forEach(t=>t.stop());return true}).catch(()=>false)")) === true)
+const tts = await ev("new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('test');u.volume=0;const t=Date.now();u.onend=()=>r('ok '+(Date.now()-t)+'ms');u.onerror=e=>r('error '+e.error);speechSynthesis.speak(u);setTimeout(()=>r('timeout (speaking='+speechSynthesis.speaking+')'),6000)})")
+check('Síntesis de voz arranca', String(tts).startsWith('ok'), tts)
+
+// --- Errores de consola ---
+check('Sin errores en consola', issues.length === 0, issues.slice(0, 3).join(' | '))
+
+console.log(failed === 0 ? '\nTODO OK' : `\n${failed} comprobación(es) fallaron`)
+ws.close()
+process.exit(failed === 0 ? 0 : 1)
