@@ -13,6 +13,7 @@ import {
   type ChatMessage
 } from '../services/aiService'
 import { useAppStore } from '../store/useAppStore'
+import PronunciationCheck from '../components/PronunciationCheck'
 
 type Tab = 'shadowing' | 'roleplay'
 
@@ -195,6 +196,7 @@ function Shadowing() {
           </button>
         </div>
         {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+        {audioUrl && !recording && <PronunciationCheck target={text} audioUrl={audioUrl} />}
         {compared && !busy && (
           <div className="mt-5">
             {rated ? (

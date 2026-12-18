@@ -5,7 +5,8 @@
 #>
 param(
   [string]$Exe = '',
-  [int]$Port = 9333
+  [int]$Port = 9333,
+  [switch]$Stt   # prueba también Whisper (la primera vez descarga ~40 MB)
 )
 
 $ErrorActionPreference = 'Stop'
@@ -58,6 +59,17 @@ public static class HiddenDesktop {
 '@
 
 $userData = Join-Path ([IO.Path]::GetTempPath()) ("fluentfast-test-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+if ($Stt) {
+  # Genera una frase con la voz de Windows y usa una caché de modelo persistente.
+  Add-Type -AssemblyName System.Speech
+  $wav = Join-Path ([IO.Path]::GetTempPath()) 'fluentfast-test.wav'
+  $fmt = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(16000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)
+  $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer
+  $synth.SetOutputToWaveFile($wav, $fmt); $synth.Speak('I am trying to figure it out.'); $synth.Dispose()
+  $env:FF_TEST_WAV = $wav
+  $env:FF_MODEL_DIR = Join-Path ([IO.Path]::GetTempPath()) 'fluentfast-models'
+}
+
 $desktopName = 'ff_hidden_' + (Get-Random -Maximum 99999)
 $hDesktop = [IntPtr]::Zero
 $appPid = 0
@@ -65,6 +77,10 @@ $exit = 1
 
 try {
   $args = "--remote-debugging-port=$Port --user-data-dir=`"$userData`" --disable-gpu --no-updates"
+  if ($Stt) {
+    # Micrófono falso alimentado por el WAV: no se graba el micrófono real.
+    $args += " --use-fake-device-for-media-stream --use-file-for-fake-audio-capture=`"$($env:FF_TEST_WAV)`""
+  }
   $appPid = [HiddenDesktop]::Launch($desktopName, $Exe, $args, (Split-Path -Parent $Exe), [ref]$hDesktop)
   Write-Host "App lanzada en el escritorio oculto '$desktopName' (PID $appPid). Ninguna ventana visible."
 

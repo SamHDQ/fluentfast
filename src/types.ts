@@ -90,6 +90,10 @@ declare global {
         ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
       }
       tts: { voices: () => Promise<string[]> }
+      stt: {
+        transcribe: (audio: Float32Array) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
+        onProgress: (callback: (percent: number) => void) => () => void
+      }
       appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
     }
   }

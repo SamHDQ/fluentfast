@@ -19,6 +19,17 @@ const api = {
   tts: {
     voices: (): Promise<string[]> => ipcRenderer.invoke('tts:voices')
   },
+  stt: {
+    transcribe: (audio: Float32Array): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('stt:transcribe', audio),
+    onProgress: (callback: (percent: number) => void): (() => void) => {
+      const listener = (_e: unknown, percent: number) => callback(percent)
+      ipcRenderer.on('stt:progress', listener)
+      return () => {
+        ipcRenderer.removeListener('stt:progress', listener)
+      }
+    }
+  },
   appInfo: (): Promise<{ version: string; platform: string; dataPath: string }> =>
     ipcRenderer.invoke('app:info')
 }

@@ -9,13 +9,19 @@ Aplicación de escritorio para Windows para aprender a entender y hablar inglés
 - **Hoy:** tres metas de 10 minutos, racha, intereses y estadísticas.
 - **Oído:** 20 diálogos con palabras clicables y preguntas de comprensión.
 - **Frases:** unas 380 frases y conectores con repetición espaciada y modo manos libres.
-- **Hablar:** shadowing con tu micrófono y roleplay; puedes mezclar español cuando te bloquees.
+- **Hablar:** shadowing con tu micrófono, evaluación de pronunciación y roleplay; puedes mezclar español cuando te bloquees.
 - **Importar:** convierte cualquier texto en inglés en una lección.
 - **Mi mazo:** repaso de las palabras que guardas.
 
 | Oído | Roleplay |
 | --- | --- |
 | ![Oído](docs/screenshots/oido.png) | ![Roleplay](docs/screenshots/roleplay.png) |
+
+## Evaluación de pronunciación
+
+Tras grabarte, **Evaluar pronunciación** transcribe tu voz con [Whisper](https://huggingface.co/Xenova/whisper-tiny.en) en tu propio PC y marca las palabras que se entendieron. La primera vez descarga el modelo (unos 40 MB) de Hugging Face; después funciona sin internet. Es una estimación de si se te entiende, no un análisis fonético.
+
+![Evaluación de pronunciación](docs/screenshots/pronunciacion.png)
 
 ## Instalar
 
@@ -40,7 +46,7 @@ La clave solo la lee el proceso principal de la app.
 
 ## Privacidad
 
-El progreso se guarda en tu PC (`%APPDATA%\FluentFast\fluentfast-data.json`). La app se conecta a GitHub para buscar actualizaciones y, solo si configuras una clave, al proveedor de IA.
+El progreso se guarda en tu PC (`%APPDATA%\FluentFast\fluentfast-data.json`). Tus grabaciones no salen del PC. La app se conecta a GitHub para buscar actualizaciones, a Hugging Face para descargar una vez el modelo de voz y, solo si configuras una clave, al proveedor de IA.
 
 ## Desarrollo
 
@@ -53,6 +59,7 @@ npm run typecheck
 npm run validate:content  # revisa frases y diálogos
 npm run build             # instalador en release/
 npm run test:hidden       # prueba la app empaquetada en un escritorio oculto
+npm run test:hidden -- -Stt   # incluye grabación y evaluación con micrófono falso
 ```
 
 Publicar una versión: sube `version` en `package.json`, haz commit y empuja una etiqueta `vX.Y.Z`. GitHub Actions compila y publica el release.

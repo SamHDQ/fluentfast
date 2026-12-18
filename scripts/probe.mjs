@@ -140,6 +140,35 @@ check('Micrófono concedido', (await ev("navigator.mediaDevices.getUserMedia({au
 const tts = await ev("new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('test');u.volume=0;const t=Date.now();u.onend=()=>r('ok '+(Date.now()-t)+'ms');u.onerror=e=>r('error '+e.error);speechSynthesis.speak(u);setTimeout(()=>r('timeout (speaking='+speechSynthesis.speaking+')'),6000)})")
 check('Síntesis de voz arranca', String(tts).startsWith('ok'), tts)
 
+// --- Reconocimiento de voz (opcional: FF_TEST_WAV, WAV PCM mono 16 kHz) ---
+if (process.env.FF_TEST_WAV) {
+  const buf = fs.readFileSync(process.env.FF_TEST_WAV)
+  const b64 = buf.subarray(buf.indexOf('data') + 8).toString('base64')
+  const r = await ev(`(async()=>{const bin=atob('${b64}');const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);const s=new Int16Array(u.buffer);return window.electronAPI.stt.transcribe(Float32Array.from(s,v=>v/32768))})()`)
+  check('Whisper transcribe el audio de prueba', r.ok && /figure it out/i.test(r.text), r.ok ? r.text : r.error)
+}
+
+// --- Shadowing completo: grabar, evaluar y puntuar (solo con micrófono falso) ---
+if (process.env.FF_TEST_WAV) {
+  await click('Hoy', 'nav button')
+  await click('Hablar', 'nav button')
+  await sleep(300)
+  await click('2. Grabar mi voz (R)')
+  await sleep(3000)
+  await click('Detener (R)')
+  await sleep(800)
+  await click('Evaluar pronunciación')
+  let text = ''
+  for (let i = 0; i < 60 && !/Se entendió|No se pudo/.test(text); i++) {
+    await sleep(500)
+    text = await ev("document.querySelector('main').innerText")
+  }
+  const score = text.match(/(\d+)%/)?.[1]
+  const heard = text.match(/Se entendió: «([^»]*)»/)?.[1]
+  check('Shadowing: grabación evaluada con puntuación', Number(score) >= 60, `${score}% «${heard}»`)
+  await shot('pronunciacion')
+}
+
 // --- Errores de consola ---
 check('Sin errores en consola', issues.length === 0, issues.slice(0, 3).join(' | '))
 

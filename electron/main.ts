@@ -4,6 +4,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { aiChat, aiMode, type AiMessage } from './ai'
 import { startAutoUpdates } from './updater'
+import { transcribe } from './whisper'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
 const RENDERER_DIST = path.join(__dirname, '../dist')
@@ -81,6 +82,11 @@ function registerIpc(): void {
     writeAll(data)
     return true
   })
+  ipcMain.handle('stt:transcribe', (e, audio: Float32Array) =>
+    transcribe(audio, (percent) => {
+      if (!e.sender.isDestroyed()) e.sender.send('stt:progress', percent)
+    })
+  )
   ipcMain.handle('ai:mode', () => aiMode())
   ipcMain.handle('ai:chat', (_e, messages: AiMessage[], system: string, maxTokens?: number) =>
     aiChat(messages, system, typeof maxTokens === 'number' ? maxTokens : 300)

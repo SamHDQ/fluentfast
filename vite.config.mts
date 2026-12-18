@@ -8,7 +8,7 @@ const productionCsp = {
   apply: 'build' as const,
   transformIndexHtml(html: string) {
     const csp =
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self'; object-src 'none'; base-uri 'self'"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' blob:; object-src 'none'; base-uri 'self'"
     return html.replace(
       '<meta charset="UTF-8" />',
       `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
@@ -26,7 +26,7 @@ export default defineConfig({
         vite: {
           build: {
             outDir: 'dist-electron',
-            rollupOptions: { external: ['electron', 'electron-updater'] }
+            rollupOptions: { external: ['electron', 'electron-updater', '@huggingface/transformers'] }
           }
         }
       },
