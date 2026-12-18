@@ -150,9 +150,9 @@ if (!gotLock) {
   app.setAppUserModelId('com.fluentfast.app')
 
   void app.whenReady().then(() => {
-    // Solo se concede el micrófono (necesario para Shadowing y Roleplay).
+    // Solo el micrófono (Shadowing y Roleplay) y copiar texto (Practicar en Gemini).
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-      callback(permission === 'media')
+      callback(permission === 'media' || permission === 'clipboard-sanitized-write')
     })
     registerIpc()
     createWindow()

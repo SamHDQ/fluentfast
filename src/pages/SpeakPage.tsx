@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Bot, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react'
+import { Bot, ExternalLink, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react'
 import { ALL_PHRASES, DIALOGUES } from '../data/mockData'
 import { EVENT_RECORD, EVENT_TOGGLE_PLAY, useActiveMinutes } from '../hooks'
 import { MicRecorder, playAudioUrl } from '../lib/recorder'
 import { cancelSpeech, isDictationSupported, speak, startDictation } from '../lib/speech'
 import {
   aiModeLabel,
+  buildGeminiPrompt,
   chat,
   getAiMode,
   SCENARIOS,
@@ -16,6 +17,7 @@ import { useAppStore } from '../store/useAppStore'
 import PronunciationCheck from '../components/PronunciationCheck'
 
 type Tab = 'shadowing' | 'roleplay'
+type RoleplayView = 'app' | 'gemini'
 
 export default function SpeakPage() {
   const [tab, setTab] = useState<Tab>('shadowing')
@@ -252,6 +254,9 @@ function Roleplay() {
   const stopDictationRef = useRef<(() => void) | null>(null)
   const endRef = useRef<HTMLDivElement | null>(null)
   const [mode, setMode] = useState<AiMode>('mock')
+  const [chosenView, setChosenView] = useState<RoleplayView | null>(null)
+  // Sin clave se abre primero el apartado de Gemini; con clave, el chat de la app.
+  const view: RoleplayView = chosenView ?? (mode === 'mock' ? 'gemini' : 'app')
 
   const pulse = useActiveMinutes('speaking', loading)
 
@@ -277,6 +282,18 @@ function Roleplay() {
     setScenarioId(id)
     setMessages([{ role: 'assistant', content: sc.opening }])
     setNotice(null)
+  }
+
+  const openInGemini = async () => {
+    pulse()
+    try {
+      await navigator.clipboard.writeText(buildGeminiPrompt(scenario))
+    } catch {
+      setNotice('No se pudieron copiar las instrucciones. Inténtalo de nuevo.')
+      return
+    }
+    setNotice('Instrucciones copiadas. Pégalas en Gemini con Ctrl+V y pulsa Enter.')
+    window.open('https://gemini.google.com/app', '_blank')
   }
 
   const send = async () => {
@@ -316,6 +333,29 @@ function Roleplay() {
 
   return (
     <div>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        {([
+          ['app', 'Chat en la app', 'Usa tu clave API'],
+          ['gemini', 'En la app de Gemini', 'Sin clave API']
+        ] as [RoleplayView, string, string][]).map(([id, title, hint]) => (
+          <button
+            key={id}
+            onClick={() => {
+              cancelSpeech()
+              stopDictationRef.current?.()
+              setNotice(null)
+              setChosenView(id)
+            }}
+            className={`rounded-xl border px-4 py-2 text-left ${
+              view === id ? 'border-accent bg-surface-hover' : 'border-surface-border text-neutral-400'
+            }`}
+          >
+            <span className="block text-sm font-medium">{title}</span>
+            <span className="block text-xs text-neutral-500">{hint}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <select
           value={scenarioId}
@@ -328,74 +368,106 @@ function Roleplay() {
             </option>
           ))}
         </select>
-        <span className="flex items-center gap-1.5 text-xs text-neutral-500">
-          <Bot size={14} /> {aiModeLabel(mode)}
-        </span>
-        <button
-          onClick={() => {
-            cancelSpeech()
-            setVoiceOn((v) => !v)
-          }}
-          title="Leer respuestas en voz alta"
-          className="ml-auto rounded-md border border-surface-border p-2 text-neutral-300 hover:bg-surface-hover"
-        >
-          {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
-        </button>
+        {view === 'app' && (
+          <>
+            <span className="flex items-center gap-1.5 text-xs text-neutral-500">
+              <Bot size={14} /> {aiModeLabel(mode)}
+            </span>
+            <button
+              onClick={() => {
+                cancelSpeech()
+                setVoiceOn((v) => !v)
+              }}
+              title="Leer respuestas en voz alta"
+              className="ml-auto rounded-md border border-surface-border p-2 text-neutral-300 hover:bg-surface-hover"
+            >
+              {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
+            </button>
+          </>
+        )}
       </div>
 
       <p className="mb-3 text-xs text-neutral-500">
         Salvavidas: si te bloqueas, mezcla español. Ej.: «I need to buy a... cargador».
       </p>
 
-      <div className="mb-3 h-[360px] space-y-3 overflow-y-auto rounded-xl border border-surface-border bg-surface-card p-4">
-        {messages.map((m, i) => (
-          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div
-              className={`max-w-[80%] select-text rounded-2xl px-4 py-2 text-sm ${
-                m.role === 'user' ? 'bg-accent-strong text-white' : 'bg-surface-hover'
-              }`}
-            >
-              {m.content}
-            </div>
-          </div>
-        ))}
-        {loading && <div className="text-sm text-neutral-500">Escribiendo…</div>}
-        <div ref={endRef} />
-      </div>
-
-      {notice && <p className="mb-2 text-xs text-yellow-400">{notice}</p>}
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          void send()
-        }}
-        className="flex gap-2"
-      >
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Escribe en inglés (o con palabras en español)…"
-          className="flex-1 select-text rounded-md border border-surface-border bg-surface-card px-4 py-2.5 text-sm outline-none focus:border-accent"
-        />
-        {isDictationSupported() && (
+      {view === 'gemini' ? (
+        <div className="rounded-xl border border-surface-border bg-surface-card p-6">
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-neutral-300">
+            <li>Pulsa el botón: copia las instrucciones del escenario y abre Gemini en tu navegador.</li>
+            <li>En Gemini, pega con Ctrl+V y pulsa Enter.</li>
+            <li>Practica allí, escribiendo o por voz.</li>
+          </ol>
           <button
-            type="button"
-            onClick={toggleDictation}
-            title="Dictar por voz"
-            className={`rounded-md border border-surface-border px-3 ${listening ? 'bg-red-600 text-white' : 'hover:bg-surface-hover'}`}
+            onClick={() => void openInGemini()}
+            className="mt-5 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2 text-sm font-medium text-white hover:opacity-90"
           >
-            {listening ? <MicOff size={18} /> : <Mic size={18} />}
+            <ExternalLink size={16} /> Copiar y abrir Gemini
           </button>
-        )}
-        <button
-          type="submit"
-          disabled={loading || !input.trim()}
-          className="flex items-center gap-2 rounded-md bg-accent-strong px-4 font-medium text-white hover:opacity-90 disabled:opacity-40"
-        >
-          <Send size={16} /> Enviar
-        </button>
-      </form>
+          {notice && <p className="mt-3 text-xs text-yellow-400">{notice}</p>}
+          <p className="mt-4 text-xs text-neutral-500">
+            Esta conversación ocurre fuera de FluentFast y no cuenta en tu progreso.
+          </p>
+        </div>
+      ) : (
+        <>
+          {mode === 'mock' && (
+            <p className="mb-3 select-text rounded-md border border-surface-border px-3 py-2 text-xs text-neutral-400">
+              No hay clave configurada: las respuestas son simuladas. Para usar la IA, escribe
+              GEMINI_API_KEY o ANTHROPIC_API_KEY en %APPDATA%\FluentFast\.env y vuelve a abrir FluentFast.
+            </p>
+          )}
+          <div className="mb-3 h-[360px] space-y-3 overflow-y-auto rounded-xl border border-surface-border bg-surface-card p-4">
+            {messages.map((m, i) => (
+              <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                <div
+                  className={`max-w-[80%] select-text rounded-2xl px-4 py-2 text-sm ${
+                    m.role === 'user' ? 'bg-accent-strong text-white' : 'bg-surface-hover'
+                  }`}
+                >
+                  {m.content}
+                </div>
+              </div>
+            ))}
+            {loading && <div className="text-sm text-neutral-500">Escribiendo…</div>}
+            <div ref={endRef} />
+          </div>
+
+          {notice && <p className="mb-2 text-xs text-yellow-400">{notice}</p>}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void send()
+            }}
+            className="flex gap-2"
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Escribe en inglés (o con palabras en español)…"
+              className="flex-1 select-text rounded-md border border-surface-border bg-surface-card px-4 py-2.5 text-sm outline-none focus:border-accent"
+            />
+            {isDictationSupported() && (
+              <button
+                type="button"
+                onClick={toggleDictation}
+                title="Dictar por voz"
+                className={`rounded-md border border-surface-border px-3 ${listening ? 'bg-red-600 text-white' : 'hover:bg-surface-hover'}`}
+              >
+                {listening ? <MicOff size={18} /> : <Mic size={18} />}
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={loading || !input.trim()}
+              className="flex items-center gap-2 rounded-md bg-accent-strong px-4 font-medium text-white hover:opacity-90 disabled:opacity-40"
+            >
+              <Send size={16} /> Enviar
+            </button>
+          </form>
+        </>
+      )}
     </div>
   )
 }

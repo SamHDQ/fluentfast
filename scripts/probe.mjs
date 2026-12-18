@@ -68,7 +68,8 @@ const shot = async (name) => {
   if (!SHOT_DIR) return
   try {
     fs.mkdirSync(SHOT_DIR, { recursive: true })
-    const r = await send('Page.captureScreenshot', { format: 'png' })
+    // En el escritorio oculto la captura a veces no responde: no bloquear la prueba.
+    const r = await Promise.race([send('Page.captureScreenshot', { format: 'png' }), sleep(5000).then(() => ({}))])
     if (r.result?.data) fs.writeFileSync(path.join(SHOT_DIR, name + '.png'), Buffer.from(r.result.data, 'base64'))
   } catch {
     /* las capturas son opcionales */
@@ -123,6 +124,8 @@ check('Palabra guardada aparece en Mi mazo', (await ev("document.querySelector('
 await click('Hablar', 'nav button')
 await sleep(300)
 await click('Roleplay con IA')
+await sleep(300)
+await ev("[...document.querySelectorAll('main button')].find(b=>b.innerText.startsWith('Chat en la app'))?.click()")
 await sleep(300)
 await ev(`(() => { const i=document.querySelector('main input'); const set=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set; set.call(i,'I need to buy a cargador'); i.dispatchEvent(new Event('input',{bubbles:true})) })()`)
 // Silenciar la lectura en voz alta de las respuestas para que la prueba no suene.

@@ -48,6 +48,20 @@ export function aiMode(): AiMode {
   return 'mock'
 }
 
+function httpError(provider: string, status: number): Error {
+  const hint =
+    status === 401 || status === 403 || (status === 400 && provider === 'Gemini')
+      ? 'revisa que la clave sea correcta'
+      : status === 404
+        ? 'el modelo configurado no existe; revisa el nombre'
+        : status === 429
+          ? 'llegaste al límite de uso; espera un momento'
+          : status >= 500
+            ? 'el servicio está fallando; prueba más tarde'
+            : 'la petición fue rechazada'
+  return new Error(`${provider} respondió ${status}: ${hint}`)
+}
+
 async function claude(messages: AiMessage[], system: string, maxTokens: number): Promise<string> {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -63,13 +77,13 @@ async function claude(messages: AiMessage[], system: string, maxTokens: number):
       messages
     })
   })
-  if (!res.ok) throw new Error(`Claude respondió ${res.status}`)
+  if (!res.ok) throw httpError('Claude', res.status)
   const data = (await res.json()) as { content: { text?: string }[] }
   return data.content.map((c) => c.text ?? '').join('').trim()
 }
 
 async function gemini(messages: AiMessage[], system: string): Promise<string> {
-  const model = cfg('GEMINI_MODEL') || 'gemini-2.0-flash'
+  const model = cfg('GEMINI_MODEL') || 'gemini-3.8-flash'
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -84,11 +98,13 @@ async function gemini(messages: AiMessage[], system: string): Promise<string> {
       })
     }
   )
-  if (!res.ok) throw new Error(`Gemini respondió ${res.status}`)
+  if (!res.ok) throw httpError('Gemini', res.status)
   const data = (await res.json()) as {
     candidates?: { content?: { parts?: { text?: string }[] } }[]
   }
-  return (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim()
+  const text = (data.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? '').join('').trim()
+  if (!text) throw new Error('Gemini devolvió una respuesta vacía')
+  return text
 }
 
 export async function aiChat(

@@ -69,6 +69,13 @@ Rules:
 - Be warm and encouraging. Use very common words.`
 }
 
+/** Instrucciones para practicar el mismo roleplay en la app de Gemini (sin API). */
+export function buildGeminiPrompt(scenario: Scenario): string {
+  return `${buildSystemPrompt(scenario)}
+
+Start the conversation now by saying exactly: "${scenario.opening}"`
+}
+
 /** Modo de IA activo (las claves viven solo en el proceso principal de Electron). */
 export async function getAiMode(): Promise<AiMode> {
   const api = window.electronAPI
