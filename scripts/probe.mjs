@@ -98,6 +98,11 @@ for (const [nav, title] of Object.entries(pages)) {
   await shot('pantalla-' + nav.replace(/\s+/g, '-'))
 }
 
+// --- Límite de tarjetas nuevas por sesión ---
+await click('Frases', 'nav button')
+await sleep(300)
+check('Repaso limita a 15 frases nuevas', (await ev("document.querySelector('main').innerText.includes('15 por repasar')")) === true)
+
 // --- Flujo: importar, clic en palabra y guardar en el mazo ---
 await click('Importar', 'nav button')
 await sleep(300)

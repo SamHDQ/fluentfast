@@ -7,6 +7,8 @@ import { todayKey } from '../lib/dates'
 import { useAppStore } from '../store/useAppStore'
 import type { Difficulty, Phrase } from '../types'
 
+const NEW_PER_SESSION = 15
+
 type Tab = 'review' | 'handsfree'
 type Filter = 'all' | 'frecuente' | 'conector'
 
@@ -91,7 +93,10 @@ function Review({
 
   const [queue, setQueue] = useState<string[]>(() => {
     const today = todayKey()
-    return pool.filter((p) => !cards[p.id] || cards[p.id].dueDate <= today).map((p) => p.id)
+    const reviews = pool.filter((p) => cards[p.id] && cards[p.id].dueDate <= today)
+    // Para no abrumar: máximo NEW_PER_SESSION frases nuevas por sesión de repaso.
+    const fresh = pool.filter((p) => !cards[p.id]).slice(0, NEW_PER_SESSION)
+    return [...reviews, ...fresh].map((p) => p.id)
   })
   const [revealed, setRevealed] = useState(false)
 

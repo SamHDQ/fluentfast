@@ -2,7 +2,7 @@
   "name": "fluentfast",
   "productName": "FluentFast",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Aprende inglés rápido con inmersión activa, repetición espaciada y práctica oral con IA.",
   "author": "FluentFast",
   "main": "dist-electron/main.js",
@@ -12,7 +12,8 @@
     "build": "tsc --noEmit && vite build && electron-builder --win nsis",
     "build:dir": "tsc --noEmit && vite build && electron-builder --win --dir",
     "preview": "vite preview",
-    "test:hidden": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hidden-test.ps1"
+    "test:hidden": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/hidden-test.ps1",
+    "validate:content": "node scripts/validate-content.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

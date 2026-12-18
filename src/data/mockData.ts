@@ -1,5 +1,7 @@
 import type { Dialogue, Interest, Phrase } from '../types'
 import { MORE_DIALOGUES, MORE_PHRASES } from './content'
+import { BANK_PHRASES } from './phrasesBank'
+import { BANK_DIALOGUES } from './dialoguesBank'
 
 export const INTERESTS: { id: Interest; label: string }[] = [
   { id: 'gaming', label: 'Videojuegos' },
@@ -36,7 +38,7 @@ export const SURVIVAL_CONNECTORS: Phrase[] = [
   { id: 'c05', en: 'Let me think...', es: 'Déjame pensar...', category: 'conector', interests: ['daily', 'gaming', 'tech', 'streaming'] }
 ]
 
-export const ALL_PHRASES: Phrase[] = [...KEY_PHRASES, ...SURVIVAL_CONNECTORS, ...MORE_PHRASES]
+export const ALL_PHRASES: Phrase[] = [...KEY_PHRASES, ...SURVIVAL_CONNECTORS, ...MORE_PHRASES, ...BANK_PHRASES]
 
 /** 2 diálogos reales cortos con diccionario clicable y preguntas de comprensión */
 const BASE_DIALOGUES: Dialogue[] = [
@@ -169,4 +171,4 @@ const BASE_DIALOGUES: Dialogue[] = [
   }
 ]
 
-export const DIALOGUES: Dialogue[] = [...BASE_DIALOGUES, ...MORE_DIALOGUES]
+export const DIALOGUES: Dialogue[] = [...BASE_DIALOGUES, ...MORE_DIALOGUES, ...BANK_DIALOGUES]
