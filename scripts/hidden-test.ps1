@@ -64,7 +64,7 @@ $appPid = 0
 $exit = 1
 
 try {
-  $args = "--remote-debugging-port=$Port --user-data-dir=`"$userData`" --disable-gpu"
+  $args = "--remote-debugging-port=$Port --user-data-dir=`"$userData`" --disable-gpu --no-updates"
   $appPid = [HiddenDesktop]::Launch($desktopName, $Exe, $args, (Split-Path -Parent $Exe), [ref]$hDesktop)
   Write-Host "App lanzada en el escritorio oculto '$desktopName' (PID $appPid). Ninguna ventana visible."
 

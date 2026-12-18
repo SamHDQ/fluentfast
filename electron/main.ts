@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { aiChat, aiMode, type AiMessage } from './ai'
+import { startAutoUpdates } from './updater'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
 const RENDERER_DIST = path.join(__dirname, '../dist')
@@ -140,6 +141,8 @@ if (!gotLock) {
     }
   })
 
+  app.setAppUserModelId('com.fluentfast.app')
+
   void app.whenReady().then(() => {
     // Solo se concede el micrófono (necesario para Shadowing y Roleplay).
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
@@ -147,6 +150,7 @@ if (!gotLock) {
     })
     registerIpc()
     createWindow()
+    startAutoUpdates()
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
