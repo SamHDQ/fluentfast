@@ -14,20 +14,79 @@ function log(message: string): void {
   }
 }
 
+export type UpdateState = 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'
+
+export interface UpdateInfo {
+  auto: boolean
+  supported: boolean
+  state: UpdateState
+  version: string
+}
+
+let state: UpdateState = 'idle'
+let version = ''
+let wired = false
+
+const prefsFile = () => path.join(app.getPath('userData'), 'update-prefs.json')
+
+function autoEnabled(): boolean {
+  try {
+    return JSON.parse(fs.readFileSync(prefsFile(), 'utf-8')).auto !== false
+  } catch {
+    return true // activado mientras no se diga lo contrario
+  }
+}
+
+const supported = () => app.isPackaged && !app.commandLine.hasSwitch('no-updates')
+
+export function updateInfo(): UpdateInfo {
+  return { auto: autoEnabled(), supported: supported(), state, version }
+}
+
+export function setAutoUpdate(auto: boolean): UpdateInfo {
+  fs.mkdirSync(path.dirname(prefsFile()), { recursive: true })
+  fs.writeFileSync(prefsFile(), JSON.stringify({ auto }), 'utf-8')
+  autoUpdater.autoInstallOnAppQuit = auto
+  return updateInfo()
+}
+
+function wire(): void {
+  if (wired) return
+  wired = true
+  const set = (next: UpdateState, message: string, v?: string) => {
+    state = next
+    if (v) version = v
+    log(message)
+  }
+  autoUpdater.on('checking-for-update', () => set('checking', 'buscando actualizaciones'))
+  autoUpdater.on('update-available', (i) => set('downloading', `disponible ${i.version}`, i.version))
+  autoUpdater.on('update-not-available', (i) => set('latest', `sin novedades (última: ${i.version})`))
+  autoUpdater.on('update-downloaded', (i) => set('ready', `descargada ${i.version}`, i.version))
+  autoUpdater.on('error', (e) => set('error', `error: ${e.message}`))
+}
+
 /**
- * Busca versiones nuevas en GitHub Releases. Si hay una, se descarga en segundo
- * plano, se avisa con una notificación de Windows y se instala al cerrar la app.
- * Solo actúa en la app empaquetada; --no-updates lo desactiva (pruebas).
+ * Busca una versión nueva en GitHub Releases. Si la hay, se descarga en segundo
+ * plano y se avisa con una notificación de Windows.
  */
-export function startAutoUpdates(): void {
-  if (!app.isPackaged || app.commandLine.hasSwitch('no-updates')) return
-
-  autoUpdater.on('checking-for-update', () => log('buscando actualizaciones'))
-  autoUpdater.on('update-available', (i) => log(`disponible ${i.version}`))
-  autoUpdater.on('update-not-available', (i) => log(`sin novedades (última: ${i.version})`))
-  autoUpdater.on('update-downloaded', (i) => log(`descargada ${i.version}; se instalará al cerrar`))
-  autoUpdater.on('error', (e) => log(`error: ${e.message}`))
-
+export async function checkForUpdates(): Promise<UpdateInfo> {
+  if (!supported()) return updateInfo()
+  wire()
+  autoUpdater.autoInstallOnAppQuit = autoEnabled()
   // Sin conexión o sin release: se registra y la app sigue igual.
-  autoUpdater.checkForUpdatesAndNotify().catch((e: Error) => log(`error: ${e.message}`))
+  await autoUpdater.checkForUpdatesAndNotify().catch((e: Error) => {
+    state = 'error'
+    log(`error: ${e.message}`)
+  })
+  return updateInfo()
+}
+
+/** Cierra la app e instala la versión ya descargada. */
+export function installUpdate(): void {
+  if (state === 'ready') autoUpdater.quitAndInstall(true, true)
+}
+
+/** Al abrir la app, solo si las actualizaciones automáticas están activadas. */
+export function startAutoUpdates(): void {
+  if (autoEnabled()) void checkForUpdates()
 }

@@ -51,6 +51,12 @@ const api = {
   },
   openDataFolder: (): Promise<string> => ipcRenderer.invoke('app:openData'),
   setWindowTheme: (theme: 'light' | 'dark'): Promise<void> => ipcRenderer.invoke('window:theme', theme),
+  updates: {
+    info: () => ipcRenderer.invoke('update:info'),
+    setAuto: (auto: boolean) => ipcRenderer.invoke('update:setAuto', auto),
+    check: () => ipcRenderer.invoke('update:check'),
+    install: () => ipcRenderer.invoke('update:install')
+  },
   appInfo: (): Promise<{ version: string; platform: string; dataPath: string }> =>
     ipcRenderer.invoke('app:info')
 }

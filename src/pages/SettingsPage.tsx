@@ -3,7 +3,7 @@ import { FolderOpen, Monitor, Moon, Sun, Volume2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { speak } from '../lib/speech'
 import { useAppStore } from '../store/useAppStore'
-import type { Settings } from '../types'
+import type { Settings, UpdateInfo } from '../types'
 
 export default function SettingsPage() {
   const settings = useAppStore((s) => s.settings)
@@ -79,6 +79,8 @@ export default function SettingsPage() {
 
       <AiSettings />
 
+      <Updates version={version} />
+
       <Section title="Tus datos">
         <Row label="Carpeta de datos" hint="Tu progreso, tus claves y tus lecciones se guardan en este equipo.">
           <button onClick={() => void window.electronAPI?.openDataFolder()} className="btn-secondary">
@@ -91,6 +93,65 @@ export default function SettingsPage() {
         FluentFast {version} · Atajos: Espacio pausa, R graba, Alt+1 a Alt+7 cambia de pantalla
       </p>
     </div>
+  )
+}
+
+const UPDATE_TEXT: Record<UpdateInfo['state'], (v: string) => string> = {
+  idle: () => '',
+  checking: () => 'Buscando…',
+  latest: () => 'Tienes la última versión.',
+  downloading: (v) => `Descargando la versión ${v}…`,
+  ready: (v) => `La versión ${v} está lista para instalar.`,
+  error: () => 'No se pudo comprobar. Revisa tu conexión.'
+}
+
+function Updates({ version }: { version: string }) {
+  const api = window.electronAPI
+  const [info, setInfo] = useState<UpdateInfo | null>(null)
+
+  // Mientras la pantalla está abierta se sigue el avance de la descarga.
+  useEffect(() => {
+    if (!api) return
+    const read = () => void api.updates.info().then(setInfo)
+    read()
+    const id = window.setInterval(read, 1500)
+    return () => window.clearInterval(id)
+  }, [api])
+
+  return (
+    <Section title="Actualizaciones">
+      <Row label="Actualizar automáticamente" hint="Descarga las versiones nuevas y las instala al cerrar la app.">
+        <Options<string>
+          value={info?.auto === false ? 'no' : 'si'}
+          onChange={(v) => void api?.updates.setAuto(v === 'si').then(setInfo)}
+          options={[
+            ['si', 'Activado'],
+            ['no', 'Desactivado']
+          ]}
+        />
+      </Row>
+      <Row
+        label={`Versión ${version}`}
+        hint={info && <span role="status">{info.supported ? UPDATE_TEXT[info.state](info.version) : 'No disponible en este modo.'}</span>}
+      >
+        {info?.state === 'ready' ? (
+          <button onClick={() => void api?.updates.install()} className="btn-primary">
+            Reiniciar e instalar
+          </button>
+        ) : (
+          <button
+            onClick={() => {
+              setInfo((i) => i && { ...i, state: 'checking' })
+              void api?.updates.check().then(setInfo)
+            }}
+            disabled={!info?.supported || info.state === 'checking' || info.state === 'downloading'}
+            className="btn-secondary"
+          >
+            Buscar actualizaciones
+          </button>
+        )}
+      </Row>
+    </Section>
   )
 }
 

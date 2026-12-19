@@ -6,6 +6,13 @@ export interface Settings {
   newPerSession: number
 }
 
+export interface UpdateInfo {
+  auto: boolean
+  supported: boolean
+  state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'
+  version: string
+}
+
 export type PageId = 'today' | 'ear' | 'phrases' | 'speak' | 'import' | 'deck' | 'settings'
 
 export type Interest = 'gaming' | 'tech' | 'streaming' | 'daily'
@@ -121,6 +128,12 @@ declare global {
       }
       openDataFolder: () => Promise<string>
       setWindowTheme: (theme: 'light' | 'dark') => Promise<void>
+      updates: {
+        info: () => Promise<UpdateInfo>
+        setAuto: (auto: boolean) => Promise<UpdateInfo>
+        check: () => Promise<UpdateInfo>
+        install: () => Promise<void>
+      }
       appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
     }
   }

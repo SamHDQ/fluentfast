@@ -119,6 +119,14 @@ await click('Normal', 'main button')
 const keys = await ev(`(async()=>{const c=window.electronAPI.config;const a=await c.save({geminiKey:'clave-falsa'});const b=await c.get();const m=await window.electronAPI.ai.mode();const bad=await c.save({geminiKey:'con espacios'});await c.save({geminiKey:''});const d=await c.get();return JSON.stringify({a:a.ok,b:b.hasGemini,m,bad:bad.ok,d:d.hasGemini,leak:JSON.stringify(b).includes('clave-falsa')})})()`)
 check('Ajustes: guardar y borrar clave sin exponerla', keys === '{"a":true,"b":true,"m":"gemini","bad":false,"d":false,"leak":false}', keys)
 
+// --- Actualizaciones ---
+await click('Desactivado', 'main button')
+await sleep(400)
+check('Actualización automática se puede desactivar', (await ev('window.electronAPI.updates.info().then(i=>i.auto)')) === false)
+await click('Activado', 'main button')
+await sleep(400)
+check('Actualización automática se puede activar', (await ev('window.electronAPI.updates.info().then(i=>i.auto)')) === true)
+
 // --- Flujo: importar, clic en palabra y guardar en el mazo ---
 await click('Importar', 'nav button')
 await sleep(300)
@@ -201,6 +209,31 @@ if (process.env.FF_TEST_CLIPBOARD) {
   check('Gemini: avisa que copió', (await ev("document.querySelector('main').innerText.includes('Instrucciones copiadas')")) === true)
   check('Gemini: abre la web', (await ev('window.__opened')) === 'https://gemini.google.com/app')
   await shot('gemini')
+}
+
+// --- IA local y dictado ---
+await click('Hoy', 'nav button')
+await click('Hablar', 'nav button')
+await click('Roleplay con IA')
+await sleep(300)
+await ev("[...document.querySelectorAll('main button')].find(b=>b.innerText.startsWith('IA local'))?.click()")
+let models = 0
+for (let i = 0; i < 30 && !models; i++) {
+  await sleep(500)
+  models = await ev("document.querySelector('select[title=\\'Modelo local\\']')?.options.length ?? 0")
+}
+const hasOllama = fs.existsSync(path.join(process.env.LOCALAPPDATA, 'Programs', 'Ollama', 'ollama.exe'))
+if (hasOllama) check('IA local: abre Ollama y lista modelos', models > 0, `${models} modelo(s)`)
+if (process.env.FF_TEST_WAV) {
+  await ev("document.querySelector('button[title=\\'Dictar en inglés\\']')?.click()")
+  await sleep(3000)
+  await ev("document.querySelector('button[title=\\'Terminar de dictar\\']')?.click()")
+  let typed = ''
+  for (let i = 0; i < 60 && !typed; i++) {
+    await sleep(500)
+    typed = await ev("document.querySelector('main input')?.value ?? ''")
+  }
+  check('Dictado escribe en el chat', /figure it out/i.test(typed), typed)
 }
 
 // --- Errores de consola ---

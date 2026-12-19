@@ -4,7 +4,8 @@ import { Bot, ExternalLink, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } 
 import { ALL_PHRASES, DIALOGUES } from '../data/mockData'
 import { EVENT_RECORD, EVENT_TOGGLE_PLAY, useActiveMinutes } from '../hooks'
 import { MicRecorder, playAudioUrl } from '../lib/recorder'
-import { cancelSpeech, isDictationSupported, speak, startDictation } from '../lib/speech'
+import { cancelSpeech, speak } from '../lib/speech'
+import { toMono16k } from '../lib/audio'
 import {
   aiModeLabel,
   buildGeminiPrompt,
@@ -259,7 +260,8 @@ function Roleplay() {
   const [voiceOn, setVoiceOn] = useState(true)
   const [listening, setListening] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const stopDictationRef = useRef<(() => void) | null>(null)
+  const dictationRef = useRef<MicRecorder | null>(null)
+  const [transcribing, setTranscribing] = useState(false)
   const endRef = useRef<HTMLDivElement | null>(null)
   const [mode, setMode] = useState<AiMode>('mock')
   const [chosenView, setChosenView] = useState<RoleplayView | null>(null)
@@ -293,7 +295,7 @@ function Roleplay() {
 
   useEffect(
     () => () => {
-      stopDictationRef.current?.()
+      dictationRef.current?.cancel()
       cancelSpeech()
     },
     []
@@ -345,18 +347,38 @@ function Roleplay() {
     if (voiceOn) void speak(reply.replace(/\([^)]*\)/g, ''), 'en-US', 0.9)
   }
 
-  const toggleDictation = () => {
+  // El dictado graba el micrófono y lo transcribe con Whisper en este PC (solo inglés).
+  const toggleDictation = async () => {
+    setNotice(null)
     if (listening) {
-      stopDictationRef.current?.()
+      setListening(false)
+      setTranscribing(true)
+      try {
+        const url = await dictationRef.current?.stop()
+        dictationRef.current = null
+        if (url) {
+          const audio = await toMono16k(url)
+          URL.revokeObjectURL(url)
+          const r = await window.electronAPI!.stt.transcribe(audio)
+          if (!r.ok) setNotice(`No se pudo transcribir: ${r.error}`)
+          else if (r.text) setInput((cur) => (cur ? cur + ' ' : '') + r.text)
+          else setNotice('No se entendió nada. Inténtalo otra vez.')
+        }
+      } catch {
+        setNotice('No se pudo leer la grabación.')
+      }
+      setTranscribing(false)
       return
     }
-    setNotice(null)
-    setListening(true)
-    stopDictationRef.current = startDictation(
-      (t) => setInput((cur) => (cur ? cur + ' ' : '') + t),
-      (m) => setNotice(m),
-      () => setListening(false)
-    )
+    try {
+      cancelSpeech()
+      const rec = new MicRecorder()
+      await rec.start()
+      dictationRef.current = rec
+      setListening(true)
+    } catch {
+      setNotice('No se pudo acceder al micrófono. Revisa los permisos de Windows (Configuración > Privacidad > Micrófono).')
+    }
   }
 
   return (
@@ -371,7 +393,8 @@ function Roleplay() {
             key={id}
             onClick={() => {
               cancelSpeech()
-              stopDictationRef.current?.()
+              dictationRef.current?.cancel()
+              setListening(false)
               setNotice(null)
               setChosenView(id)
             }}
@@ -496,6 +519,11 @@ function Roleplay() {
             <div ref={endRef} />
           </div>
 
+          {(listening || transcribing) && (
+            <p role="status" className="mb-2 text-xs text-accent">
+              {listening ? 'Grabando… pulsa otra vez el micrófono para terminar.' : 'Transcribiendo…'}
+            </p>
+          )}
           {notice && <p className="mb-2 text-xs text-warn">{notice}</p>}
 
           <form
@@ -511,11 +539,12 @@ function Roleplay() {
               placeholder="Escribe en inglés. Si te bloqueas, mezcla español…"
               className="input flex-1"
             />
-            {isDictationSupported() && (
+            {window.electronAPI && (
               <button
                 type="button"
-                onClick={toggleDictation}
-                title="Dictar por voz"
+                onClick={() => void toggleDictation()}
+            disabled={transcribing}
+                title={listening ? 'Terminar de dictar' : 'Dictar en inglés'}
                 className={`rounded-md border border-surface-border px-3 ${listening ? 'bg-red-600 text-white' : 'hover:bg-surface-hover'}`}
               >
                 {listening ? <MicOff size={18} /> : <Mic size={18} />}

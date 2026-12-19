@@ -1,4 +1,7 @@
 // IA local mediante Ollama. Solo habla con este mismo equipo (127.0.0.1).
+import { spawn } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
 import type { AiMessage, AiResult } from './ai'
 
 const BASE = 'http://127.0.0.1:11434'
@@ -6,6 +9,22 @@ const BASE = 'http://127.0.0.1:11434'
 export interface LocalStatus {
   running: boolean
   models: string[]
+}
+
+/** Si Ollama está instalado pero cerrado, arranca su servidor sin ventana y espera a que responda. */
+export async function ensureOllama(): Promise<LocalStatus> {
+  let status = await localStatus()
+  if (status.running) return status
+  const exe = path.join(process.env.LOCALAPPDATA ?? '', 'Programs', 'Ollama', 'ollama.exe')
+  if (!fs.existsSync(exe)) return status
+  const child = spawn(exe, ['serve'], { detached: true, stdio: 'ignore', windowsHide: true })
+  child.on('error', () => undefined)
+  child.unref()
+  for (let i = 0; i < 20 && !status.running; i++) {
+    await new Promise((r) => setTimeout(r, 500))
+    status = await localStatus()
+  }
+  return status
 }
 
 export async function localStatus(): Promise<LocalStatus> {

@@ -4,8 +4,8 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { aiChat, aiConfig, aiMode, type AiMessage } from './ai'
 import { saveConfig } from './config'
-import { localChat, localStatus } from './localAi'
-import { startAutoUpdates } from './updater'
+import { ensureOllama, localChat } from './localAi'
+import { checkForUpdates, installUpdate, setAutoUpdate, startAutoUpdates, updateInfo } from './updater'
 import { transcribe } from './whisper'
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL
@@ -99,7 +99,7 @@ function registerIpc(): void {
     clipboard.writeText(text)
     return true
   })
-  ipcMain.handle('local:status', () => localStatus())
+  ipcMain.handle('local:status', () => ensureOllama())
   ipcMain.handle('local:chat', (_e, model: unknown, messages: AiMessage[], system: unknown) => {
     if (typeof model !== 'string' || typeof system !== 'string' || !Array.isArray(messages)) {
       return { ok: false, error: 'Petición inválida' }
@@ -119,6 +119,10 @@ function registerIpc(): void {
       height: 36
     })
   })
+  ipcMain.handle('update:info', () => updateInfo())
+  ipcMain.handle('update:setAuto', (_e, auto: unknown) => setAutoUpdate(auto === true))
+  ipcMain.handle('update:check', () => checkForUpdates())
+  ipcMain.handle('update:install', () => installUpdate())
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
