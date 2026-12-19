@@ -40,6 +40,17 @@ const api = {
     }
   },
   copyText: (text: string): Promise<boolean> => ipcRenderer.invoke('clipboard:write', text),
+  config: {
+    get: (): Promise<{ hasGemini: boolean; hasClaude: boolean; geminiModel: string }> =>
+      ipcRenderer.invoke('config:get'),
+    save: (patch: {
+      geminiKey?: string
+      claudeKey?: string
+      geminiModel?: string
+    }): Promise<{ ok: true } | { ok: false; error: string }> => ipcRenderer.invoke('config:save', patch)
+  },
+  openDataFolder: (): Promise<string> => ipcRenderer.invoke('app:openData'),
+  setWindowTheme: (theme: 'light' | 'dark'): Promise<void> => ipcRenderer.invoke('window:theme', theme),
   appInfo: (): Promise<{ version: string; platform: string; dataPath: string }> =>
     ipcRenderer.invoke('app:info')
 }

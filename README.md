@@ -6,6 +6,8 @@ Aplicación de escritorio para Windows para aprender a entender y hablar inglés
 
 ## Qué incluye
 
+- **Ajustes:** tema claro u oscuro, tamaño de letra, velocidad de voz, metas diarias y claves de IA.
+
 - **Hoy:** tres metas de 10 minutos, racha, intereses y estadísticas.
 - **Oído:** 20 diálogos con palabras clicables y preguntas de comprensión.
 - **Frases:** unas 380 frases y conectores con repetición espaciada y modo manos libres.
@@ -34,7 +36,7 @@ Para que el modo manos libres lea el español, instala una voz en español en Wi
 
 ## IA (opcional)
 
-El roleplay tiene tres apartados: **IA local** (con [Ollama](https://ollama.com) y un modelo como `gemma3:4b`; sin clave y sin internet), **En la app de Gemini** (sin clave; copia el escenario y abre la web de Gemini, y esa conversación no se guarda en tu progreso) y **Chat en la app** (con clave API; sin ella responde en modo simulado). Para usar Claude o Gemini crea `%APPDATA%\FluentFast\.env`:
+El roleplay tiene tres apartados: **IA local** (con [Ollama](https://ollama.com) y un modelo como `gemma3:4b`; sin clave y sin internet), **En la app de Gemini** (sin clave; copia el escenario y abre la web de Gemini, y esa conversación no se guarda en tu progreso) y **Chat en la app** (con clave API; sin ella responde en modo simulado). Pon tu clave de Claude o Gemini en **Ajustes** (dentro de la app) o crea `%APPDATA%\FluentFast\.env`:
 
 ```
 ANTHROPIC_API_KEY=tu_clave

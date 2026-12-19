@@ -1,3 +1,4 @@
+import PageHeader from '../components/PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Eye, Headphones, Pause, Play, Volume2 } from 'lucide-react'
 import { ALL_PHRASES } from '../data/mockData'
@@ -6,8 +7,6 @@ import { cancelSpeech, hasVoiceFor, sleep, speak } from '../lib/speech'
 import { todayKey } from '../lib/dates'
 import { useAppStore } from '../store/useAppStore'
 import type { Difficulty, Phrase } from '../types'
-
-const NEW_PER_SESSION = 15
 
 type Tab = 'review' | 'handsfree'
 type Filter = 'all' | 'frecuente' | 'conector'
@@ -36,36 +35,34 @@ export default function PhrasesPage() {
   )
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="mb-1 text-2xl font-semibold">Frases y Conectores</h1>
-      <p className="mb-6 text-sm text-neutral-400">
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        title="Frases y Conectores"
+        subtitle={<>
         Repetición espaciada: lo difícil vuelve pronto, lo fácil tarda más en volver.
-      </p>
+        </>}
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => (
           <button
             key={f.id}
             onClick={() => setFilter(f.id)}
-            className={`rounded-full border px-4 py-1.5 text-sm ${
-              filter === f.id
-                ? 'border-phrases bg-phrases/15 text-phrases'
-                : 'border-surface-border text-neutral-400 hover:bg-surface-card'
-            }`}
+            className={`chip ${filter === f.id ? 'chip-on' : ''}`}
           >
             {f.label}
           </button>
         ))}
-        <div className="ml-auto flex overflow-hidden rounded-full border border-surface-border text-sm">
+        <div className="segmented ml-auto">
           <button
             onClick={() => setTab('review')}
-            className={`px-4 py-1.5 ${tab === 'review' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
+            className={`segment ${tab === 'review' ? 'segment-on' : ''}`}
           >
             Repaso
           </button>
           <button
             onClick={() => setTab('handsfree')}
-            className={`px-4 py-1.5 ${tab === 'handsfree' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
+            className={`segment ${tab === 'handsfree' ? 'segment-on' : ''}`}
           >
             Manos libres
           </button>
@@ -90,12 +87,13 @@ function Review({
 }) {
   const rateCard = useAppStore((s) => s.rateCard)
   const pulse = useActiveMinutes('phrases', false)
+  const newPerSession = useAppStore((s) => s.settings.newPerSession)
 
   const [queue, setQueue] = useState<string[]>(() => {
     const today = todayKey()
     const reviews = pool.filter((p) => cards[p.id] && cards[p.id].dueDate <= today)
-    // Para no abrumar: máximo NEW_PER_SESSION frases nuevas por sesión de repaso.
-    const fresh = pool.filter((p) => !cards[p.id]).slice(0, NEW_PER_SESSION)
+    // Para no abrumar: máximo `newPerSession` frases nuevas por sesión de repaso.
+    const fresh = pool.filter((p) => !cards[p.id]).slice(0, newPerSession)
     return [...reviews, ...fresh].map((p) => p.id)
   })
   const [revealed, setRevealed] = useState(false)
@@ -130,7 +128,7 @@ function Review({
 
   if (!current) {
     return (
-      <div className="rounded-xl border border-surface-border bg-surface-card p-10 text-center">
+      <div className="card p-10 text-center">
         <p className="text-lg font-medium">¡Todo repasado por hoy! 🎉</p>
         <p className="mt-1 text-sm text-neutral-400">Vuelve mañana o prueba el modo Manos libres.</p>
       </div>
@@ -140,7 +138,7 @@ function Review({
   return (
     <div>
       <p className="mb-3 text-xs text-neutral-500">{queue.length} por repasar</p>
-      <div className="rounded-xl border border-surface-border bg-surface-card p-10 text-center">
+      <div className="card p-10 text-center">
         <span className="mb-4 inline-block rounded-full bg-phrases/15 px-3 py-0.5 text-xs text-phrases">
           {current.category === 'conector' ? 'Conector de supervivencia' : 'Frase frecuente'}
         </span>
@@ -150,7 +148,7 @@ function Review({
             <p className="text-3xl font-semibold text-accent">{current.en}</p>
             <button
               onClick={() => void speak(current.en, 'en-US', 0.9)}
-              className="mt-3 inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-white"
+              className="mt-3 inline-flex items-center gap-2 text-sm text-neutral-400 hover:text-neutral-100"
             >
               <Volume2 size={16} /> Escuchar
             </button>
@@ -161,7 +159,7 @@ function Review({
               pulse()
               setRevealed(true)
             }}
-            className="mt-8 inline-flex items-center gap-2 rounded-full border border-surface-border px-5 py-2 text-sm hover:bg-surface-hover"
+            className="btn-secondary mt-8"
           >
             <Eye size={16} /> Mostrar en inglés
           </button>
@@ -170,13 +168,13 @@ function Review({
 
       {revealed && (
         <div className="mt-4 grid grid-cols-3 gap-3">
-          <button onClick={() => rate('hard')} className="rounded-lg bg-red-500/15 py-3 font-medium text-red-300 hover:bg-red-500/25">
+          <button onClick={() => rate('hard')} className="btn min-h-[3.5rem] bg-bad/15 text-base font-medium text-bad hover:bg-bad/25">
             Difícil
           </button>
-          <button onClick={() => rate('good')} className="rounded-lg bg-yellow-500/15 py-3 font-medium text-yellow-300 hover:bg-yellow-500/25">
+          <button onClick={() => rate('good')} className="btn min-h-[3.5rem] bg-warn/15 text-base font-medium text-warn hover:bg-warn/25">
             Bien
           </button>
-          <button onClick={() => rate('easy')} className="rounded-lg bg-green-500/15 py-3 font-medium text-green-300 hover:bg-green-500/25">
+          <button onClick={() => rate('easy')} className="btn min-h-[3.5rem] bg-ok/15 text-base font-medium text-green-300 hover:bg-ok/25">
             Fácil
           </button>
         </div>
@@ -254,10 +252,10 @@ function HandsFree({ pool }: { pool: Phrase[] }) {
   }
 
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-card p-10 text-center">
+    <div className="card p-10 text-center">
       <Headphones className="mx-auto mb-4 text-phrases" size={28} />
       {esVoice === false && (
-        <p className="mb-4 rounded-md bg-yellow-500/10 p-3 text-left text-xs text-yellow-300">
+        <p className="mb-4 rounded-md bg-warn/10 p-3 text-left text-xs text-warn">
           No hay una voz en español instalada en Windows, así que la frase en español se muestra en pantalla
           pero no se lee. Puedes agregar una en Configuración &gt; Hora e idioma &gt; Voz.
         </p>
@@ -272,7 +270,7 @@ function HandsFree({ pool }: { pool: Phrase[] }) {
       <p className="mt-6 h-5 text-sm text-neutral-400">{running ? stageText[stage] : 'Detenido'}</p>
       <button
         onClick={() => (running ? stop() : void start())}
-        className="mt-6 inline-flex items-center gap-2 rounded-full bg-accent-strong px-6 py-2.5 font-medium text-white hover:opacity-90"
+        className="btn-primary mt-6"
       >
         {running ? <Pause size={18} /> : <Play size={18} />}
         {running ? 'Detener' : 'Iniciar manos libres'}

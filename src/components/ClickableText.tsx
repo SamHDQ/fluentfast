@@ -68,7 +68,7 @@ export default function ClickableText({ text, onWordClick, className }: Props) {
       {pop && (
         <div
           onClick={(e) => e.stopPropagation()}
-          className="fixed z-50 w-60 -translate-x-1/2 rounded-lg border border-surface-border bg-surface-card p-3 text-sm shadow-xl"
+          className="fixed z-50 w-64 -translate-x-1/2 rounded-lg border border-surface-border bg-surface-card p-3 text-sm shadow-xl"
           style={{ left: pop.x, top: pop.y }}
         >
           <div className="mb-1 flex items-center justify-between">
@@ -77,14 +77,14 @@ export default function ClickableText({ text, onWordClick, className }: Props) {
               <button
                 title="Escuchar"
                 onClick={() => void speak(pop.word, 'en-US', 0.8)}
-                className="rounded p-1 text-neutral-400 hover:bg-surface-hover hover:text-white"
+                className="rounded p-1 text-neutral-400 hover:bg-surface-hover hover:text-neutral-100"
               >
                 <Volume2 size={16} />
               </button>
               <button
                 title="Cerrar"
                 onClick={() => setPop(null)}
-                className="rounded p-1 text-neutral-400 hover:bg-surface-hover hover:text-white"
+                className="rounded p-1 text-neutral-400 hover:bg-surface-hover hover:text-neutral-100"
               >
                 <X size={16} />
               </button>
@@ -102,7 +102,7 @@ export default function ClickableText({ text, onWordClick, className }: Props) {
                 saveWord(pop.word, pop.translation)
               }
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-accent-strong px-3 py-1.5 text-white hover:opacity-90 disabled:opacity-40"
+            className="btn-primary w-full"
           >
             {isSaved ? <Check size={16} /> : <BookmarkPlus size={16} />}
             {isSaved ? 'Guardada en tu mazo' : 'Guardar en mi mazo'}

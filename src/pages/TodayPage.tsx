@@ -1,14 +1,14 @@
-import { Ear, Flame, MessageSquareQuote, Mic, Plus, type LucideIcon } from 'lucide-react'
+import PageHeader from '../components/PageHeader'
+import { Ear, MessageSquareQuote, Mic, Plus, type LucideIcon } from 'lucide-react'
 import ProgressRing from '../components/ProgressRing'
 import { DIALOGUES, INTERESTS, ALL_PHRASES } from '../data/mockData'
 import {
   lastDaysMinutes,
   selectDueCount,
   selectTodayProgress,
-  selectVisibleStreak,
   useAppStore
 } from '../store/useAppStore'
-import { GOAL_MINUTES, type GoalId, type PageId } from '../types'
+import { type GoalId, type PageId } from '../types'
 
 const GOALS: {
   id: GoalId
@@ -18,14 +18,13 @@ const GOALS: {
   color: string
   icon: LucideIcon
 }[] = [
-  { id: 'ear', label: 'Oído', hint: 'Escucha diálogos reales', page: 'ear', color: '#60cdff', icon: Ear },
-  { id: 'phrases', label: 'Frases clave', hint: 'Repasa tarjetas', page: 'phrases', color: '#a78bfa', icon: MessageSquareQuote },
-  { id: 'speaking', label: 'Shadowing / Habla', hint: 'Imita y conversa', page: 'speak', color: '#34d399', icon: Mic }
+  { id: 'ear', label: 'Oído', hint: 'Escucha diálogos reales', page: 'ear', color: 'ear', icon: Ear },
+  { id: 'phrases', label: 'Frases clave', hint: 'Repasa tarjetas', page: 'phrases', color: 'phrases', icon: MessageSquareQuote },
+  { id: 'speaking', label: 'Shadowing / Habla', hint: 'Imita y conversa', page: 'speak', color: 'speak', icon: Mic }
 ]
 
 export default function TodayPage() {
   const today = useAppStore(selectTodayProgress)
-  const streak = useAppStore(selectVisibleStreak)
   const dueCount = useAppStore(selectDueCount)
   const interests = useAppStore((s) => s.interests)
   const toggleInterest = useAppStore((s) => s.toggleInterest)
@@ -46,8 +45,11 @@ export default function TodayPage() {
     ? shadowLog.reduce((a, e) => a + e.rating, 0) / shadowLog.length
     : 0
 
+  const goalMinutes = useAppStore((s) => s.settings.goalMinutes)
+  // La primera meta sin completar es el botón principal del día.
+  const next = GOALS.find((g) => today[g.id] < goalMinutes) ?? GOALS[0]
   const total = today.ear + today.phrases + today.speaking
-  const totalMax = GOAL_MINUTES * GOALS.length
+  const totalMax = goalMinutes * GOALS.length
   const done = total >= totalMax
 
   const relevantDialogues = DIALOGUES.filter((d) => interests.includes(d.interest)).length
@@ -55,23 +57,19 @@ export default function TodayPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <header className="mb-8 flex items-start justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Hoy</h1>
-          <p className="text-sm text-neutral-400">
-            {done ? '¡Meta de 30 minutos completada! 🎉' : '30 minutos al día: 3 metas de 10 minutos.'}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 rounded-full bg-surface-card px-4 py-2 text-sm">
-          <Flame size={18} className={streak > 0 ? 'text-orange-400' : 'text-neutral-500'} />
-          <span className="font-semibold">{streak}</span>
-          <span className="text-neutral-400">{streak === 1 ? 'día seguido' : 'días seguidos'}</span>
-        </div>
-      </header>
+      <PageHeader
+        title="Hoy"
+        subtitle={done ? '¡Meta del día completada! 🎉' : `${totalMax} minutos al día: 3 metas de ${goalMinutes} minutos.`}
+        aside={
+          <button onClick={() => setPage(next.page)} className="btn-primary">
+            <next.icon size={18} /> {done ? 'Seguir practicando' : `Continuar: ${next.label}`}
+          </button>
+        }
+      />
 
-      <section className="mb-8 flex flex-wrap items-center gap-10 rounded-xl border border-surface-border bg-surface-card p-8">
+      <section className="mb-8 flex flex-wrap items-center gap-10 card p-8">
         <ProgressRing
-          segments={GOALS.map((g) => ({ value: today[g.id], max: GOAL_MINUTES, color: g.color }))}
+          segments={GOALS.map((g) => ({ value: today[g.id], max: goalMinutes, color: `rgb(var(--${g.color}))` }))}
           centerTop={`${total}/${totalMax}`}
           centerBottom="minutos hoy"
         />
@@ -83,26 +81,26 @@ export default function TodayPage() {
             return (
               <li key={g.id} className="flex items-center gap-3">
                 <span
-                  className="flex h-10 w-10 items-center justify-center rounded-lg"
-                  style={{ background: g.color + '22', color: g.color }}
+                  className="flex h-12 w-12 items-center justify-center rounded-xl"
+                  style={{ background: `rgb(var(--${g.color}) / 0.16)`, color: `rgb(var(--${g.color}))` }}
                 >
                   <Icon size={20} />
                 </span>
                 <button
                   onClick={() => setPage(g.page)}
-                  className="flex-1 text-left"
+                  className="min-h-[3rem] flex-1 rounded-xl px-2 text-left hover:bg-surface-hover"
                   title={`Ir a ${g.label}`}
                 >
-                  <div className="text-sm font-medium">{g.label}</div>
+                  <div className="text-base font-medium">{g.label}</div>
                   <div className="text-xs text-neutral-400">
-                    {g.hint} · {value}/{GOAL_MINUTES} min
+                    {g.hint} · {value}/{goalMinutes} min
                   </div>
                 </button>
                 <button
                   onClick={() => addMinutes(g.id, 1)}
-                  disabled={value >= GOAL_MINUTES}
+                  disabled={value >= goalMinutes}
                   title="Registrar 1 minuto"
-                  className="flex items-center gap-1 rounded-md border border-surface-border px-2.5 py-1.5 text-xs text-neutral-300 hover:bg-surface-hover disabled:opacity-40"
+                  className="btn-secondary"
                 >
                   <Plus size={14} /> 1 min
                 </button>
@@ -113,7 +111,7 @@ export default function TodayPage() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-neutral-400">
+        <h2 className="section-title">
           Mis intereses
         </h2>
         <div className="flex flex-wrap gap-2">
@@ -123,11 +121,7 @@ export default function TodayPage() {
               <button
                 key={it.id}
                 onClick={() => toggleInterest(it.id)}
-                className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${
-                  active
-                    ? 'border-accent bg-accent/15 text-accent'
-                    : 'border-surface-border text-neutral-400 hover:bg-surface-card'
-                }`}
+                className={`chip ${active ? 'chip-on' : ''}`}
               >
                 {it.label}
               </button>
@@ -136,9 +130,9 @@ export default function TodayPage() {
         </div>
       </section>
 
-      <section className="mb-8 rounded-xl border border-surface-border bg-surface-card p-6">
+      <section className="mb-8 card p-6">
         <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">
+          <h2 className="text-sm font-semibold text-neutral-300">
             Últimos 7 días
           </h2>
           <span className="text-xs text-neutral-500">{weekTotal} min en total</span>
@@ -184,7 +178,7 @@ export default function TodayPage() {
 
 function Stat({ label, value, sub }: { label: string; value: number; sub: string }) {
   return (
-    <div className="rounded-xl border border-surface-border bg-surface-card p-5">
+    <div className="card p-5">
       <div className="text-xs text-neutral-400">{label}</div>
       <div className="mt-1 text-3xl font-semibold">{value}</div>
       <div className="text-xs text-neutral-500">{sub}</div>

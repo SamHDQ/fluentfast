@@ -1,4 +1,14 @@
-import { BookMarked, Ear, Flame, Home, Import, MessageSquareQuote, Mic, type LucideIcon } from 'lucide-react'
+import {
+  BookMarked,
+  Ear,
+  Flame,
+  Home,
+  Import,
+  MessageSquareQuote,
+  Mic,
+  Settings,
+  type LucideIcon
+} from 'lucide-react'
 import { selectVisibleStreak, useAppStore } from '../store/useAppStore'
 import type { PageId } from '../types'
 
@@ -12,42 +22,50 @@ const ITEMS: { id: PageId; label: string; icon: LucideIcon }[] = [
 ]
 
 export default function Sidebar() {
-  const page = useAppStore((s) => s.page)
-  const setPage = useAppStore((s) => s.setPage)
   const streak = useAppStore(selectVisibleStreak)
 
   return (
-    <nav className="flex w-56 shrink-0 flex-col justify-between border-r border-surface-border bg-surface-sidebar p-3">
+    <nav className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto border-r border-surface-border bg-surface-sidebar p-3">
       <ul className="space-y-1">
-        {ITEMS.map(({ id, label, icon: Icon }, i) => {
-          const active = page === id
-          return (
-            <li key={id}>
-              <button
-                onClick={() => setPage(id)}
-                title={`Alt+${i + 1}`}
-                className={`relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm transition-colors ${
-                  active
-                    ? 'bg-surface-hover text-white'
-                    : 'text-neutral-400 hover:bg-surface-card hover:text-neutral-100'
-                }`}
-              >
-                {active && (
-                  <span className="absolute left-0 top-1/2 h-4 w-1 -translate-y-1/2 rounded-full bg-accent" />
-                )}
-                <Icon size={18} />
-                <span>{label}</span>
-              </button>
-            </li>
-          )
-        })}
+        {ITEMS.map((item, i) => (
+          <NavItem key={item.id} {...item} hint={`Alt+${i + 1}`} />
+        ))}
       </ul>
 
-      <div className="flex items-center gap-2 rounded-md bg-surface-card px-3 py-2.5 text-sm">
-        <Flame size={18} className={streak > 0 ? 'text-orange-400' : 'text-neutral-500'} />
-        <span className="font-medium">{streak}</span>
-        <span className="text-neutral-400">{streak === 1 ? 'día de racha' : 'días de racha'}</span>
+      <div className="mt-auto space-y-2">
+        <div className="card flex items-center gap-3 px-4 py-3 text-sm">
+          <Flame size={20} className={streak > 0 ? 'text-warn' : 'text-neutral-500'} />
+          <span>
+            <span className="font-semibold">{streak}</span>{' '}
+            <span className="text-neutral-400">{streak === 1 ? 'día de racha' : 'días de racha'}</span>
+          </span>
+        </div>
+        <ul>
+          <NavItem id="settings" label="Ajustes" icon={Settings} hint="Alt+7" />
+        </ul>
       </div>
     </nav>
+  )
+}
+
+function NavItem({ id, label, icon: Icon, hint }: { id: PageId; label: string; icon: LucideIcon; hint: string }) {
+  const active = useAppStore((s) => s.page === id)
+  const setPage = useAppStore((s) => s.setPage)
+  return (
+    <li>
+      <button
+        onClick={() => setPage(id)}
+        title={hint}
+        aria-current={active ? 'page' : undefined}
+        className={`flex min-h-[3rem] w-full items-center gap-3 rounded-xl px-4 text-base transition-colors ${
+          active
+            ? 'bg-accent/15 font-semibold text-accent'
+            : 'text-neutral-300 hover:bg-surface-hover hover:text-neutral-100'
+        }`}
+      >
+        <Icon size={20} />
+        <span>{label}</span>
+      </button>
+    </li>
   )
 }

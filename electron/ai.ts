@@ -42,6 +42,15 @@ function cfg(name: string): string {
   return (c[name] || c['VITE_' + name] || process.env[name] || '').trim()
 }
 
+/** Qué hay configurado, sin exponer las claves. */
+export function aiConfig(): { hasGemini: boolean; hasClaude: boolean; geminiModel: string } {
+  return {
+    hasGemini: !!cfg('GEMINI_API_KEY'),
+    hasClaude: !!cfg('ANTHROPIC_API_KEY'),
+    geminiModel: cfg('GEMINI_MODEL')
+  }
+}
+
 export function aiMode(): AiMode {
   if (cfg('ANTHROPIC_API_KEY')) return 'claude'
   if (cfg('GEMINI_API_KEY')) return 'gemini'

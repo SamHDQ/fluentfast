@@ -13,6 +13,7 @@ import {
   type ImportedLesson,
   type Interest,
   type PageId,
+  type Settings,
   type ShadowEntry,
   type SavedWord
 } from '../types'
@@ -26,6 +27,8 @@ interface AppState {
   setPage: (page: PageId) => void
 
   // --- Preferencias ---
+  settings: Settings
+  updateSettings: (patch: Partial<Settings>) => void
   interests: Interest[]
   toggleInterest: (interest: Interest) => void
 
@@ -63,6 +66,15 @@ export const useAppStore = create<AppState>()(
       hydrated: false,
       setPage: (page) => set({ page }),
 
+      settings: {
+        theme: 'system',
+        textSize: 'normal',
+        voiceSpeed: 1,
+        goalMinutes: GOAL_MINUTES,
+        newPerSession: 15
+      },
+      updateSettings: (patch) => set({ settings: { ...get().settings, ...patch } }),
+
       interests: ['gaming', 'tech'],
       toggleInterest: (interest) => {
         const current = get().interests
@@ -81,7 +93,7 @@ export const useAppStore = create<AppState>()(
         const day = progressByDay[today] ?? emptyDay()
         const updated: DayProgress = {
           ...day,
-          [goal]: Math.min(GOAL_MINUTES, Math.max(0, day[goal] + minutes))
+          [goal]: Math.min(get().settings.goalMinutes, Math.max(0, day[goal] + minutes))
         }
 
         let newStreak = streak
@@ -172,6 +184,7 @@ export const useAppStore = create<AppState>()(
       version: 1,
       storage: createJSONStorage(() => appStorage),
       partialize: (s) => ({
+        settings: s.settings,
         interests: s.interests,
         progressByDay: s.progressByDay,
         streak: s.streak,

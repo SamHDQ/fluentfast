@@ -1,4 +1,12 @@
-export type PageId = 'today' | 'ear' | 'phrases' | 'speak' | 'import' | 'deck'
+export interface Settings {
+  theme: 'system' | 'dark' | 'light'
+  textSize: 'normal' | 'large' | 'xlarge'
+  voiceSpeed: number
+  goalMinutes: number
+  newPerSession: number
+}
+
+export type PageId = 'today' | 'ear' | 'phrases' | 'speak' | 'import' | 'deck' | 'settings'
 
 export type Interest = 'gaming' | 'tech' | 'streaming' | 'daily'
 
@@ -103,6 +111,16 @@ declare global {
         onProgress: (callback: (percent: number) => void) => () => void
       }
       copyText: (text: string) => Promise<boolean>
+      config: {
+        get: () => Promise<{ hasGemini: boolean; hasClaude: boolean; geminiModel: string }>
+        save: (patch: {
+          geminiKey?: string
+          claudeKey?: string
+          geminiModel?: string
+        }) => Promise<{ ok: true } | { ok: false; error: string }>
+      }
+      openDataFolder: () => Promise<string>
+      setWindowTheme: (theme: 'light' | 'dark') => Promise<void>
       appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
     }
   }

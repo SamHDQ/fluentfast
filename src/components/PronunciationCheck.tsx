@@ -69,13 +69,13 @@ export default function PronunciationCheck({ target, audioUrl }: Props) {
             : 'La primera vez se descarga un modelo de unos 40 MB; después funciona sin internet.'}
         </p>
       )}
-      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-sm text-bad">{error}</p>}
       {result && (
         <div className="mt-4">
           <p className="text-3xl font-semibold">{result.score}%</p>
           <p className="mt-2 text-lg">
             {result.words.map((w, i) => (
-              <span key={i} className={`mx-0.5 ${w.ok ? 'text-green-400' : 'text-red-400 underline'}`}>
+              <span key={i} className={`mx-0.5 ${w.ok ? 'text-ok' : 'text-bad underline'}`}>
                 {w.word}
               </span>
             ))}

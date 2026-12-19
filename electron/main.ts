@@ -2,7 +2,8 @@ import { app, BrowserWindow, clipboard, ipcMain, session, shell } from 'electron
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
-import { aiChat, aiMode, type AiMessage } from './ai'
+import { aiChat, aiConfig, aiMode, type AiMessage } from './ai'
+import { saveConfig } from './config'
 import { localChat, localStatus } from './localAi'
 import { startAutoUpdates } from './updater'
 import { transcribe } from './whisper'
@@ -105,6 +106,19 @@ function registerIpc(): void {
     }
     return localChat(model, messages, system, 200)
   })
+  ipcMain.handle('config:get', () => aiConfig())
+  ipcMain.handle('config:save', (_e, patch: unknown) => saveConfig(patch))
+  ipcMain.handle('app:openData', () => shell.openPath(app.getPath('userData')))
+  ipcMain.handle('window:theme', (_e, theme: unknown) => {
+    if (!mainWindow || (theme !== 'light' && theme !== 'dark')) return
+    const light = theme === 'light'
+    mainWindow.setBackgroundColor(light ? '#f5f6f8' : '#191a1e')
+    mainWindow.setTitleBarOverlay({
+      color: light ? '#ebecf0' : '#141518',
+      symbolColor: light ? '#181a20' : '#ffffff',
+      height: 36
+    })
+  })
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -118,11 +132,11 @@ function createWindow(): void {
     height: 780,
     minWidth: 960,
     minHeight: 640,
-    backgroundColor: '#202020',
+    backgroundColor: '#191a1e',
     title: 'FluentFast',
     icon: path.join(__dirname, '../build/icon.png'),
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#1b1b1b', symbolColor: '#ffffff', height: 36 },
+    titleBarOverlay: { color: '#141518', symbolColor: '#ffffff', height: 36 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,

@@ -1,3 +1,4 @@
+import PageHeader from '../components/PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckCircle2, Pause, Play, RotateCcw, XCircle } from 'lucide-react'
 import ClickableText from '../components/ClickableText'
@@ -91,32 +92,31 @@ export default function EarPage() {
   }, [allAnswered, rewarded, addMinutes])
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="mb-1 text-2xl font-semibold">Entrenamiento de Oído</h1>
-      <p className="mb-6 text-sm text-neutral-400">
+    <div className="mx-auto max-w-4xl">
+      <PageHeader
+        title="Entrenamiento de Oído"
+        subtitle={<>
         Escucha, haz clic en cualquier palabra para ver su traducción y guárdala. Espacio = pausar / reproducir.
-      </p>
+        </>}
+      />
 
-      <div className="mb-6 flex flex-wrap gap-2">
+      <select
+        value={dialogue.id}
+        onChange={(e) => selectDialogue(e.target.value)}
+        aria-label="Elegir diálogo"
+        className="input mb-2 w-full px-3"
+      >
         {ordered.map((d) => (
-          <button
-            key={d.id}
-            onClick={() => selectDialogue(d.id)}
-            className={`rounded-full border px-4 py-1.5 text-sm ${
-              d.id === dialogue.id
-                ? 'border-accent bg-accent/15 text-accent'
-                : 'border-surface-border text-neutral-400 hover:bg-surface-card'
-            }`}
-          >
+          <option key={d.id} value={d.id}>
             {d.title} · ~{d.durationSec}s
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
 
-      <div className="mb-4 flex items-center gap-3">
+      <div className="sticky -top-6 z-10 mb-4 flex items-center gap-3 bg-surface py-3">
         <button
           onClick={() => (playing ? stop() : void play(finished ? 0 : lineIdx))}
-          className="flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2 font-medium text-white hover:opacity-90"
+          className="btn-primary min-w-[10rem]"
         >
           {playing ? <Pause size={18} /> : <Play size={18} />}
           {playing ? 'Pausar' : 'Reproducir'}
@@ -127,11 +127,11 @@ export default function EarPage() {
             void play(0)
           }}
           title="Reiniciar"
-          className="rounded-full border border-surface-border p-2.5 text-neutral-300 hover:bg-surface-hover"
+          className="btn-icon border border-surface-border"
         >
           <RotateCcw size={18} />
         </button>
-        <div className="ml-auto flex overflow-hidden rounded-full border border-surface-border text-sm">
+        <div className="segmented ml-auto">
           {([0.75, 1] as Rate[]).map((r) => (
             <button
               key={r}
@@ -139,7 +139,7 @@ export default function EarPage() {
                 stop()
                 setRate(r)
               }}
-              className={`px-4 py-1.5 ${rate === r ? 'bg-accent-strong text-white' : 'text-neutral-400 hover:bg-surface-card'}`}
+              className={`segment ${rate === r ? 'segment-on' : ''}`}
             >
               {r}x
             </button>
@@ -147,7 +147,7 @@ export default function EarPage() {
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-surface-border bg-surface-card p-6">
+      <div className="space-y-3 card p-6">
         {dialogue.lines.map((line, i) => (
           <div
             key={i}
@@ -158,14 +158,14 @@ export default function EarPage() {
             <div className="mb-0.5 text-xs font-semibold uppercase tracking-wide text-neutral-500">
               {line.speaker}
             </div>
-            <ClickableText text={line.en} onWordClick={stop} className="text-lg leading-relaxed" />
+            <ClickableText text={line.en} onWordClick={stop} className="text-xl leading-relaxed" />
             {finished && <div className="mt-1 text-sm text-neutral-500">{line.es}</div>}
           </div>
         ))}
       </div>
 
       {finished && (
-        <section className="mt-6 rounded-xl border border-surface-border bg-surface-card p-6">
+        <section className="mt-6 card p-6">
           <h2 className="mb-4 text-lg font-semibold">Comprensión auditiva</h2>
           {dialogue.questions.map((q, qi) => (
             <div key={qi} className="mb-5">
@@ -183,15 +183,15 @@ export default function EarPage() {
                       onClick={() => setAnswers((a) => ({ ...a, [qi]: oi }))}
                       className={`flex w-full items-center justify-between rounded-md border px-4 py-2 text-left text-sm ${
                         reveal && isRight
-                          ? 'border-green-500 bg-green-500/10'
+                          ? 'border-ok bg-ok/10'
                           : reveal && isChosen
-                            ? 'border-red-500 bg-red-500/10'
+                            ? 'border-bad bg-bad/10'
                             : 'border-surface-border hover:bg-surface-hover'
                       }`}
                     >
                       {opt}
-                      {reveal && isRight && <CheckCircle2 size={16} className="text-green-400" />}
-                      {reveal && isChosen && !isRight && <XCircle size={16} className="text-red-400" />}
+                      {reveal && isRight && <CheckCircle2 size={16} className="text-ok" />}
+                      {reveal && isChosen && !isRight && <XCircle size={16} className="text-bad" />}
                     </button>
                   )
                 })}

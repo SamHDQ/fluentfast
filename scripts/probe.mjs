@@ -90,7 +90,7 @@ const rt = await ev("(async()=>{await window.electronAPI.storage.set('t','ok');c
 check('Guardado en archivo JSON (ida y vuelta)', rt === 'ok')
 
 // --- Navegación por las 6 pantallas ---
-const pages = { Hoy: 'Hoy', Oído: 'Entrenamiento de Oído', Frases: 'Frases y Conectores', Hablar: 'Gimnasio de Habla', Importar: 'Importar contenido real', 'Mi mazo': 'Mi mazo' }
+const pages = { Hoy: 'Hoy', Oído: 'Entrenamiento de Oído', Frases: 'Frases y Conectores', Hablar: 'Gimnasio de Habla', Importar: 'Importar contenido real', 'Mi mazo': 'Mi mazo', Ajustes: 'Ajustes' }
 for (const [nav, title] of Object.entries(pages)) {
   await click(nav, 'nav button')
   await sleep(350)
@@ -103,6 +103,21 @@ for (const [nav, title] of Object.entries(pages)) {
 await click('Frases', 'nav button')
 await sleep(300)
 check('Repaso limita a 15 frases nuevas', (await ev("document.querySelector('main').innerText.includes('15 por repasar')")) === true)
+
+// --- Ajustes (perfil temporal: la clave falsa no toca la real) ---
+await click('Ajustes', 'nav button')
+await sleep(300)
+await click('Claro', 'main button')
+await sleep(500)
+check('Tema claro aplicado', (await ev('document.documentElement.dataset.theme')) === 'light')
+await shot('ajustes-claro')
+await click('Oscuro', 'main button')
+await click('Grande', 'main button')
+await sleep(300)
+check('Tamaño de letra grande', (await ev("getComputedStyle(document.documentElement).fontSize")) === '18px')
+await click('Normal', 'main button')
+const keys = await ev(`(async()=>{const c=window.electronAPI.config;const a=await c.save({geminiKey:'clave-falsa'});const b=await c.get();const m=await window.electronAPI.ai.mode();const bad=await c.save({geminiKey:'con espacios'});await c.save({geminiKey:''});const d=await c.get();return JSON.stringify({a:a.ok,b:b.hasGemini,m,bad:bad.ok,d:d.hasGemini,leak:JSON.stringify(b).includes('clave-falsa')})})()`)
+check('Ajustes: guardar y borrar clave sin exponerla', keys === '{"a":true,"b":true,"m":"gemini","bad":false,"d":false,"leak":false}', keys)
 
 // --- Flujo: importar, clic en palabra y guardar en el mazo ---
 await click('Importar', 'nav button')

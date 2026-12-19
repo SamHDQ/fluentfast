@@ -42,7 +42,7 @@ export default function ProgressRing({
                 cy={c}
                 r={r}
                 fill="none"
-                stroke="#3a3a3a"
+                stroke="rgb(var(--border))"
                 strokeWidth={stroke}
                 strokeLinecap="round"
                 strokeDasharray={`${segLen} ${circumference}`}

@@ -5,13 +5,13 @@ import type { GoalId, PageId } from './types'
 export const EVENT_TOGGLE_PLAY = 'ff:toggle-play'
 export const EVENT_RECORD = 'ff:record'
 
-const PAGE_ORDER: PageId[] = ['today', 'ear', 'phrases', 'speak', 'import', 'deck']
+const PAGE_ORDER: PageId[] = ['today', 'ear', 'phrases', 'speak', 'import', 'deck', 'settings']
 
 /**
  * Atajos globales:
  *  - Espacio: pausar/reproducir (evento ff:toggle-play, lo escuchan los módulos)
  *  - R: grabar Shadowing (evento ff:record)
- *  - Alt+1..6: ir a cada sección
+ *  - Alt+1..7: ir a cada sección
  */
 export function useGlobalHotkeys(): void {
   const setPage = useAppStore((s) => s.setPage)
@@ -26,7 +26,7 @@ export function useGlobalHotkeys(): void {
           target.isContentEditable)
       if (typing) return
 
-      if (e.altKey && e.key >= '1' && e.key <= '6') {
+      if (e.altKey && e.key >= '1' && e.key <= '7') {
         e.preventDefault()
         setPage(PAGE_ORDER[Number(e.key) - 1])
         return

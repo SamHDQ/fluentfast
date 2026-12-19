@@ -1,3 +1,4 @@
+import PageHeader from '../components/PageHeader'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Bot, ExternalLink, Mic, MicOff, Play, Send, Square, Volume2, VolumeX } from 'lucide-react'
 import { ALL_PHRASES, DIALOGUES } from '../data/mockData'
@@ -25,25 +26,29 @@ type RoleplayView = 'app' | 'local' | 'gemini'
 export default function SpeakPage() {
   const [tab, setTab] = useState<Tab>('shadowing')
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="mb-1 text-2xl font-semibold">Gimnasio de Habla</h1>
-      <p className="mb-6 text-sm text-neutral-400">
+    <div className="mx-auto flex h-full max-w-4xl flex-col">
+      <PageHeader
+        title="Gimnasio de Habla"
+        subtitle={<>
         Imita a un nativo (Shadowing) o conversa con tu tutor de IA.
-      </p>
-      <div className="mb-6 flex w-fit overflow-hidden rounded-full border border-surface-border text-sm">
-        <button
-          onClick={() => setTab('shadowing')}
-          className={`px-5 py-1.5 ${tab === 'shadowing' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
-        >
-          Shadowing
-        </button>
-        <button
-          onClick={() => setTab('roleplay')}
-          className={`px-5 py-1.5 ${tab === 'roleplay' ? 'bg-accent-strong text-white' : 'text-neutral-400'}`}
-        >
-          Roleplay con IA
-        </button>
-      </div>
+        </>}
+        aside={
+          <div className="segmented">
+            <button
+              onClick={() => setTab('shadowing')}
+              className={`segment ${tab === 'shadowing' ? 'segment-on' : ''}`}
+            >
+              Shadowing
+            </button>
+            <button
+              onClick={() => setTab('roleplay')}
+              className={`segment ${tab === 'roleplay' ? 'segment-on' : ''}`}
+            >
+              Roleplay con IA
+            </button>
+          </div>
+        }
+      />
       {tab === 'shadowing' ? <Shadowing /> : <Roleplay />}
     </div>
   )
@@ -163,7 +168,7 @@ function Shadowing() {
           setAudioUrl(null)
           setCompared(false)
         }}
-        className="w-full rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm outline-none focus:border-accent"
+        className="w-full input px-3"
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -172,21 +177,21 @@ function Shadowing() {
         ))}
       </select>
 
-      <div className="rounded-xl border border-surface-border bg-surface-card p-8 text-center">
+      <div className="card p-8 text-center">
         <p className="text-2xl font-medium leading-relaxed">{text}</p>
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <button
             onClick={() => void playNative()}
             disabled={busy || recording}
-            className="flex items-center gap-2 rounded-full border border-surface-border px-5 py-2 hover:bg-surface-hover disabled:opacity-40"
+            className="btn-secondary"
           >
             <Volume2 size={18} /> 1. Escuchar (Espacio)
           </button>
           <button
             onClick={() => void toggleRecord()}
             disabled={busy}
-            className={`flex items-center gap-2 rounded-full px-5 py-2 font-medium text-white disabled:opacity-40 ${
-              recording ? 'animate-pulse bg-red-600' : 'bg-speak/80 hover:bg-speak'
+            className={`btn text-white ${
+              recording ? 'animate-pulse bg-red-600' : 'bg-emerald-700 hover:bg-emerald-600'
             }`}
           >
             {recording ? <Square size={18} /> : <Mic size={18} />}
@@ -195,17 +200,17 @@ function Shadowing() {
           <button
             onClick={() => void compare()}
             disabled={!audioUrl || busy || recording}
-            className="flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2 font-medium text-white hover:opacity-90 disabled:opacity-40"
+            className="btn-primary"
           >
             <Play size={18} /> 3. Comparar
           </button>
         </div>
-        {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+        {error && <p className="mt-4 text-sm text-bad">{error}</p>}
         {audioUrl && !recording && <PronunciationCheck target={text} audioUrl={audioUrl} />}
         {compared && !busy && (
           <div className="mt-5">
             {rated ? (
-              <p className="text-sm text-green-400">¡Registrado! Sigue practicando.</p>
+              <p className="text-sm text-ok">¡Registrado! Sigue practicando.</p>
             ) : (
               <>
                 <p className="mb-2 text-sm text-neutral-300">¿Qué tan parecido sonó a tu modelo?</p>
@@ -355,8 +360,8 @@ function Roleplay() {
   }
 
   return (
-    <div>
-      <div className="mb-4 grid grid-cols-3 gap-2">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="mb-3 grid grid-cols-3 gap-2">
         {([
           ['app', 'Chat en la app', 'Usa tu clave API'],
           ['local', 'IA local', 'En tu PC, sin internet'],
@@ -384,7 +389,7 @@ function Roleplay() {
         <select
           value={scenarioId}
           onChange={(e) => reset(e.target.value)}
-          className="rounded-md border border-surface-border bg-surface-card px-3 py-2 text-sm outline-none focus:border-accent"
+          className="input px-3"
         >
           {SCENARIOS.map((s) => (
             <option key={s.id} value={s.id}>
@@ -417,7 +422,7 @@ function Roleplay() {
                 setVoiceOn((v) => !v)
               }}
               title="Leer respuestas en voz alta"
-              className="ml-auto rounded-md border border-surface-border p-2 text-neutral-300 hover:bg-surface-hover"
+              className="btn-icon ml-auto border border-surface-border"
             >
               {voiceOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
             </button>
@@ -425,12 +430,8 @@ function Roleplay() {
         )}
       </div>
 
-      <p className="mb-3 text-xs text-neutral-500">
-        Salvavidas: si te bloqueas, mezcla español. Ej.: «I need to buy a... cargador».
-      </p>
-
       {view === 'gemini' ? (
-        <div className="rounded-xl border border-surface-border bg-surface-card p-6">
+        <div className="card p-6">
           <ol className="list-decimal space-y-2 pl-5 text-sm text-neutral-300">
             <li>Pulsa el botón: copia las instrucciones del escenario y abre Gemini en tu navegador.</li>
             <li>En Gemini, pega con Ctrl+V y pulsa Enter.</li>
@@ -438,11 +439,11 @@ function Roleplay() {
           </ol>
           <button
             onClick={() => void openInGemini()}
-            className="mt-5 flex items-center gap-2 rounded-full bg-accent-strong px-5 py-2 text-sm font-medium text-white hover:opacity-90"
+            className="btn-primary mt-5"
           >
             <ExternalLink size={16} /> Copiar y abrir Gemini
           </button>
-          {notice && <p className="mt-3 text-xs text-yellow-400">{notice}</p>}
+          {notice && <p className="mt-3 text-xs text-warn">{notice}</p>}
           <p className="mt-4 text-xs text-neutral-500">
             Esta conversación ocurre fuera de FluentFast y no cuenta en tu progreso.
           </p>
@@ -475,15 +476,15 @@ function Roleplay() {
           )}
           {view === 'app' && mode === 'mock' && (
             <p className="mb-3 select-text rounded-md border border-surface-border px-3 py-2 text-xs text-neutral-400">
-              No hay clave configurada: las respuestas son simuladas. Para usar la IA, escribe
-              GEMINI_API_KEY o ANTHROPIC_API_KEY en %APPDATA%\FluentFast\.env y vuelve a abrir FluentFast.
+              No hay clave configurada: las respuestas son simuladas. Para usar la IA, añade tu clave en
+              Ajustes (abajo a la izquierda).
             </p>
           )}
-          <div className="mb-3 h-[360px] space-y-3 overflow-y-auto rounded-xl border border-surface-border bg-surface-card p-4">
+          <div className="mb-3 min-h-[10rem] flex-1 space-y-3 overflow-y-auto card p-4">
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[80%] select-text rounded-2xl px-4 py-2 text-sm ${
+                  className={`max-w-[80%] select-text rounded-2xl px-4 py-2.5 text-base ${
                     m.role === 'user' ? 'bg-accent-strong text-white' : 'bg-surface-hover'
                   }`}
                 >
@@ -495,7 +496,7 @@ function Roleplay() {
             <div ref={endRef} />
           </div>
 
-          {notice && <p className="mb-2 text-xs text-yellow-400">{notice}</p>}
+          {notice && <p className="mb-2 text-xs text-warn">{notice}</p>}
 
           <form
             onSubmit={(e) => {
@@ -507,8 +508,8 @@ function Roleplay() {
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Escribe en inglés (o con palabras en español)…"
-              className="flex-1 select-text rounded-md border border-surface-border bg-surface-card px-4 py-2.5 text-sm outline-none focus:border-accent"
+              placeholder="Escribe en inglés. Si te bloqueas, mezcla español…"
+              className="input flex-1"
             />
             {isDictationSupported() && (
               <button
@@ -523,7 +524,7 @@ function Roleplay() {
             <button
               type="submit"
               disabled={loading || !input.trim() || !localReady}
-              className="flex items-center gap-2 rounded-md bg-accent-strong px-4 font-medium text-white hover:opacity-90 disabled:opacity-40"
+              className="btn-primary"
             >
               <Send size={16} /> Enviar
             </button>

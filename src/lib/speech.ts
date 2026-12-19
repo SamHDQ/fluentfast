@@ -16,6 +16,13 @@ function pickVoice(lang: SpeechLang): SpeechSynthesisVoice | undefined {
   return voices.find((v) => v.lang === lang) ?? voices.find((v) => v.lang.startsWith(prefix))
 }
 
+let speedFactor = 1
+
+/** Velocidad elegida en Ajustes; multiplica la de cada lectura. */
+export function setSpeechSpeed(factor: number): void {
+  speedFactor = factor
+}
+
 export function isSpeechSupported(): boolean {
   return synth !== null
 }
@@ -29,7 +36,7 @@ export function speak(text: string, lang: SpeechLang, rate = 1): Promise<void> {
     }
     const u = new SpeechSynthesisUtterance(text)
     u.lang = lang
-    u.rate = rate
+    u.rate = rate * speedFactor
     const voice = pickVoice(lang)
     if (voice) u.voice = voice
     u.onend = () => resolve()
