@@ -16,6 +16,15 @@ const api = {
     ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
       ipcRenderer.invoke('ai:chat', messages, system, maxTokens)
   },
+  local: {
+    status: (): Promise<{ running: boolean; models: string[] }> => ipcRenderer.invoke('local:status'),
+    chat: (
+      model: string,
+      messages: { role: 'user' | 'assistant'; content: string }[],
+      system: string
+    ): Promise<{ ok: true; text: string } | { ok: false; error: string }> =>
+      ipcRenderer.invoke('local:chat', model, messages, system)
+  },
   tts: {
     voices: (): Promise<string[]> => ipcRenderer.invoke('tts:voices')
   },
@@ -30,6 +39,7 @@ const api = {
       }
     }
   },
+  copyText: (text: string): Promise<boolean> => ipcRenderer.invoke('clipboard:write', text),
   appInfo: (): Promise<{ version: string; platform: string; dataPath: string }> =>
     ipcRenderer.invoke('app:info')
 }

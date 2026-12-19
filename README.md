@@ -34,7 +34,7 @@ Para que el modo manos libres lea el español, instala una voz en español en Wi
 
 ## IA (opcional)
 
-El roleplay tiene dos apartados: **En la app de Gemini** (sin clave; copia el escenario y abre la web de Gemini, y esa conversación no se guarda en tu progreso) y **Chat en la app** (con clave API; sin ella responde en modo simulado). Para usar Claude o Gemini crea `%APPDATA%\FluentFast\.env`:
+El roleplay tiene tres apartados: **IA local** (con [Ollama](https://ollama.com) y un modelo como `gemma3:4b`; sin clave y sin internet), **En la app de Gemini** (sin clave; copia el escenario y abre la web de Gemini, y esa conversación no se guarda en tu progreso) y **Chat en la app** (con clave API; sin ella responde en modo simulado). Para usar Claude o Gemini crea `%APPDATA%\FluentFast\.env`:
 
 ```
 ANTHROPIC_API_KEY=tu_clave

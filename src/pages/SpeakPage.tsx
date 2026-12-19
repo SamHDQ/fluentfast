@@ -8,6 +8,9 @@ import {
   aiModeLabel,
   buildGeminiPrompt,
   chat,
+  chatLocal,
+  getLocalStatus,
+  type LocalStatus,
   getAiMode,
   SCENARIOS,
   type AiMode,
@@ -17,7 +20,7 @@ import { useAppStore } from '../store/useAppStore'
 import PronunciationCheck from '../components/PronunciationCheck'
 
 type Tab = 'shadowing' | 'roleplay'
-type RoleplayView = 'app' | 'gemini'
+type RoleplayView = 'app' | 'local' | 'gemini'
 
 export default function SpeakPage() {
   const [tab, setTab] = useState<Tab>('shadowing')
@@ -260,6 +263,21 @@ function Roleplay() {
 
   const pulse = useActiveMinutes('speaking', loading)
 
+  const [local, setLocal] = useState<LocalStatus | null>(null)
+  const [localModel, setLocalModel] = useState('')
+  // Modelo elegido, o el primero instalado.
+  const model = local?.models.includes(localModel) ? localModel : (local?.models[0] ?? '')
+  const localReady = view !== 'local' || model !== ''
+
+  const checkLocal = useCallback(() => {
+    setLocal(null)
+    void getLocalStatus().then(setLocal)
+  }, [])
+
+  useEffect(() => {
+    if (view === 'local') checkLocal()
+  }, [view, checkLocal])
+
   useEffect(() => {
     void getAiMode().then(setMode)
   }, [])
@@ -287,7 +305,9 @@ function Roleplay() {
   const openInGemini = async () => {
     pulse()
     try {
-      await navigator.clipboard.writeText(buildGeminiPrompt(scenario))
+      const prompt = buildGeminiPrompt(scenario)
+      if (window.electronAPI) await window.electronAPI.copyText(prompt)
+      else await navigator.clipboard.writeText(prompt)
     } catch {
       setNotice('No se pudieron copiar las instrucciones. Inténtalo de nuevo.')
       return
@@ -298,7 +318,7 @@ function Roleplay() {
 
   const send = async () => {
     const content = input.trim()
-    if (!content || loading) return
+    if (!content || loading || !localReady) return
     pulse()
     const next: ChatMessage[] = [...messages, { role: 'user', content }]
     setMessages(next)
@@ -307,7 +327,10 @@ function Roleplay() {
     setNotice(null)
     let reply: string
     try {
-      reply = await chat(next, scenario)
+      reply =
+        view === 'local'
+          ? await chatLocal(model, next, scenario)
+          : await chat(next, scenario)
     } catch (e) {
       reply = 'Sorry, I had a problem. Can you say that again?'
       setNotice(`No se pudo contactar a la IA (${e instanceof Error ? e.message : 'error'}).`)
@@ -333,9 +356,10 @@ function Roleplay() {
 
   return (
     <div>
-      <div className="mb-4 grid grid-cols-2 gap-2">
+      <div className="mb-4 grid grid-cols-3 gap-2">
         {([
           ['app', 'Chat en la app', 'Usa tu clave API'],
+          ['local', 'IA local', 'En tu PC, sin internet'],
           ['gemini', 'En la app de Gemini', 'Sin clave API']
         ] as [RoleplayView, string, string][]).map(([id, title, hint]) => (
           <button
@@ -368,11 +392,25 @@ function Roleplay() {
             </option>
           ))}
         </select>
-        {view === 'app' && (
+        {view !== 'gemini' && (
           <>
             <span className="flex items-center gap-1.5 text-xs text-neutral-500">
-              <Bot size={14} /> {aiModeLabel(mode)}
+              <Bot size={14} /> {view === 'app' ? aiModeLabel(mode) : 'Ollama'}
             </span>
+            {view === 'local' && model && (
+              <select
+                value={model}
+                onChange={(e) => setLocalModel(e.target.value)}
+                title="Modelo local"
+                className="rounded-md border border-surface-border bg-surface-card px-2 py-1.5 text-xs outline-none focus:border-accent"
+              >
+                {local?.models.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
             <button
               onClick={() => {
                 cancelSpeech()
@@ -411,7 +449,31 @@ function Roleplay() {
         </div>
       ) : (
         <>
-          {mode === 'mock' && (
+          {view === 'local' && !model && (
+            <div className="mb-3 select-text rounded-md border border-surface-border px-3 py-2 text-xs text-neutral-400">
+              {local === null ? (
+                <p>Buscando Ollama…</p>
+              ) : (
+                <>
+                  {local.running ? (
+                    <p>Ollama está abierto, pero no tiene modelos. En PowerShell ejecuta: ollama pull gemma3:4b</p>
+                  ) : (
+                    <p>
+                      No encuentro Ollama. Instálalo desde{' '}
+                      <button onClick={() => window.open('https://ollama.com/download', '_blank')} className="underline">
+                        ollama.com/download
+                      </button>
+                      , ábrelo y ejecuta en PowerShell: ollama pull gemma3:4b
+                    </p>
+                  )}
+                  <button onClick={checkLocal} className="mt-2 rounded-full border border-surface-border px-3 py-1 hover:bg-surface-hover">
+                    Volver a comprobar
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {view === 'app' && mode === 'mock' && (
             <p className="mb-3 select-text rounded-md border border-surface-border px-3 py-2 text-xs text-neutral-400">
               No hay clave configurada: las respuestas son simuladas. Para usar la IA, escribe
               GEMINI_API_KEY o ANTHROPIC_API_KEY en %APPDATA%\FluentFast\.env y vuelve a abrir FluentFast.
@@ -460,7 +522,7 @@ function Roleplay() {
             )}
             <button
               type="submit"
-              disabled={loading || !input.trim()}
+              disabled={loading || !input.trim() || !localReady}
               className="flex items-center gap-2 rounded-md bg-accent-strong px-4 font-medium text-white hover:opacity-90 disabled:opacity-40"
             >
               <Send size={16} /> Enviar

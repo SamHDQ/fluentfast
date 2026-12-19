@@ -89,11 +89,20 @@ declare global {
           maxTokens?: number
         ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
       }
+      local: {
+        status: () => Promise<{ running: boolean; models: string[] }>
+        chat: (
+          model: string,
+          messages: { role: 'user' | 'assistant'; content: string }[],
+          system: string
+        ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
+      }
       tts: { voices: () => Promise<string[]> }
       stt: {
         transcribe: (audio: Float32Array) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
         onProgress: (callback: (percent: number) => void) => () => void
       }
+      copyText: (text: string) => Promise<boolean>
       appInfo: () => Promise<{ version: string; platform: string; dataPath: string }>
     }
   }

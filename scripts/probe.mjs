@@ -172,6 +172,22 @@ if (process.env.FF_TEST_WAV) {
   await shot('pronunciacion')
 }
 
+// --- Practicar en Gemini (opcional: FF_TEST_CLIPBOARD, escribe en el portapapeles real) ---
+if (process.env.FF_TEST_CLIPBOARD) {
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await click('Hoy', 'nav button')
+  await click('Hablar', 'nav button')
+  await click('Roleplay con IA')
+  await sleep(300)
+  // No abrir el navegador del usuario: solo se anota la dirección.
+  await ev('window.open = (u) => { window.__opened = u }')
+  await click('Copiar y abrir Gemini')
+  await sleep(800)
+  check('Gemini: avisa que copió', (await ev("document.querySelector('main').innerText.includes('Instrucciones copiadas')")) === true)
+  check('Gemini: abre la web', (await ev('window.__opened')) === 'https://gemini.google.com/app')
+  await shot('gemini')
+}
+
 // --- Errores de consola ---
 check('Sin errores en consola', issues.length === 0, issues.slice(0, 3).join(' | '))
 

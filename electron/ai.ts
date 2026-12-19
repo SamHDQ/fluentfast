@@ -83,7 +83,7 @@ async function claude(messages: AiMessage[], system: string, maxTokens: number):
 }
 
 async function gemini(messages: AiMessage[], system: string): Promise<string> {
-  const model = cfg('GEMINI_MODEL') || 'gemini-3.8-flash'
+  const model = cfg('GEMINI_MODEL') || 'gemini-3.5-flash-lite'
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {

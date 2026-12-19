@@ -2,7 +2,7 @@
   "name": "fluentfast",
   "productName": "FluentFast",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.2",
   "description": "Aprende inglés rápido con inmersión activa, repetición espaciada y práctica oral con IA.",
   "author": "FluentFast",
   "main": "dist-electron/main.js",

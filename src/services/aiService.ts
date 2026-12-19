@@ -131,6 +131,31 @@ async function remoteChat(
   return r.text
 }
 
+export interface LocalStatus {
+  running: boolean
+  models: string[]
+}
+
+/** Estado de Ollama en este equipo. */
+export async function getLocalStatus(): Promise<LocalStatus> {
+  const api = window.electronAPI
+  if (!api) return { running: false, models: [] }
+  return api.local.status()
+}
+
+/** Respuesta del tutor con un modelo local (Ollama). */
+export async function chatLocal(
+  model: string,
+  messages: ChatMessage[],
+  scenario: Scenario
+): Promise<string> {
+  const api = window.electronAPI
+  if (!api) throw new Error('IA no disponible')
+  const r = await api.local.chat(model, messages, buildSystemPrompt(scenario))
+  if (!r.ok) throw new Error(r.error)
+  return r.text
+}
+
 /** Respuesta del tutor. Con API configurada usa Claude/Gemini; si no, modo simulado. */
 export async function chat(messages: ChatMessage[], scenario: Scenario): Promise<string> {
   if ((await getAiMode()) !== 'mock') {

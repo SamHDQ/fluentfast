@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, session, shell } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { aiChat, aiMode, type AiMessage } from './ai'
+import { localChat, localStatus } from './localAi'
 import { startAutoUpdates } from './updater'
 import { transcribe } from './whisper'
 
@@ -91,6 +92,19 @@ function registerIpc(): void {
   ipcMain.handle('ai:chat', (_e, messages: AiMessage[], system: string, maxTokens?: number) =>
     aiChat(messages, system, typeof maxTokens === 'number' ? maxTokens : 300)
   )
+  // Se copia desde aquí porque navigator.clipboard falla por permisos en la app empaquetada.
+  ipcMain.handle('clipboard:write', (_e, text: unknown) => {
+    if (typeof text !== 'string') return false
+    clipboard.writeText(text)
+    return true
+  })
+  ipcMain.handle('local:status', () => localStatus())
+  ipcMain.handle('local:chat', (_e, model: unknown, messages: AiMessage[], system: unknown) => {
+    if (typeof model !== 'string' || typeof system !== 'string' || !Array.isArray(messages)) {
+      return { ok: false, error: 'Petición inválida' }
+    }
+    return localChat(model, messages, system, 200)
+  })
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
     platform: process.platform,
@@ -150,9 +164,9 @@ if (!gotLock) {
   app.setAppUserModelId('com.fluentfast.app')
 
   void app.whenReady().then(() => {
-    // Solo el micrófono (Shadowing y Roleplay) y copiar texto (Practicar en Gemini).
+    // Solo se concede el micrófono (necesario para Shadowing y Roleplay).
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
-      callback(permission === 'media' || permission === 'clipboard-sanitized-write')
+      callback(permission === 'media')
     })
     registerIpc()
     createWindow()
