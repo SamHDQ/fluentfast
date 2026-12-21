@@ -17,6 +17,8 @@ const api = {
       ipcRenderer.invoke('ai:chat', messages, system, maxTokens)
   },
   local: {
+    managed: (): Promise<boolean> => ipcRenderer.invoke('local:managed'),
+    setManaged: (managed: boolean): Promise<boolean> => ipcRenderer.invoke('local:setManaged', managed),
     status: (): Promise<{ running: boolean; models: string[] }> => ipcRenderer.invoke('local:status'),
     chat: (
       model: string,

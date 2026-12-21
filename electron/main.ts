@@ -4,7 +4,7 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { aiChat, aiConfig, aiMode, type AiMessage } from './ai'
 import { saveConfig } from './config'
-import { ensureOllama, localChat } from './localAi'
+import { ensureOllama, localChat, ollamaManaged, releaseOllama, setOllamaManaged } from './localAi'
 import { checkForUpdates, installUpdate, setAutoUpdate, startAutoUpdates, updateInfo } from './updater'
 import { transcribe } from './whisper'
 
@@ -100,6 +100,8 @@ function registerIpc(): void {
     return true
   })
   ipcMain.handle('local:status', () => ensureOllama())
+  ipcMain.handle('local:managed', () => ollamaManaged())
+  ipcMain.handle('local:setManaged', (_e, managed: unknown) => setOllamaManaged(managed === true))
   ipcMain.handle('local:chat', (_e, model: unknown, messages: AiMessage[], system: unknown) => {
     if (typeof model !== 'string' || typeof system !== 'string' || !Array.isArray(messages)) {
       return { ok: false, error: 'Petición inválida' }
@@ -194,6 +196,8 @@ if (!gotLock) {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()
     })
   })
+
+  app.on('will-quit', releaseOllama)
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()

@@ -119,11 +119,14 @@ await click('Normal', 'main button')
 const keys = await ev(`(async()=>{const c=window.electronAPI.config;const a=await c.save({geminiKey:'clave-falsa'});const b=await c.get();const m=await window.electronAPI.ai.mode();const bad=await c.save({geminiKey:'con espacios'});await c.save({geminiKey:''});const d=await c.get();return JSON.stringify({a:a.ok,b:b.hasGemini,m,bad:bad.ok,d:d.hasGemini,leak:JSON.stringify(b).includes('clave-falsa')})})()`)
 check('Ajustes: guardar y borrar clave sin exponerla', keys === '{"a":true,"b":true,"m":"gemini","bad":false,"d":false,"leak":false}', keys)
 
+const inSection = (title, label) =>
+  ev(`(()=>{const s=[...document.querySelectorAll('main section')].find(x=>x.querySelector('h2')?.innerText.trim()===${JSON.stringify(title)});const b=[...(s?.querySelectorAll('button')??[])].find(x=>x.innerText.trim()===${JSON.stringify(label)});b?.click();return !!b})()`)
+
 // --- Actualizaciones ---
-await click('Desactivado', 'main button')
+await inSection('Actualizaciones', 'Desactivado')
 await sleep(400)
 check('Actualización automática se puede desactivar', (await ev('window.electronAPI.updates.info().then(i=>i.auto)')) === false)
-await click('Activado', 'main button')
+await inSection('Actualizaciones', 'Activado')
 await sleep(400)
 check('Actualización automática se puede activar', (await ev('window.electronAPI.updates.info().then(i=>i.auto)')) === true)
 

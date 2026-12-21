@@ -46,6 +46,8 @@ GEMINI_API_KEY=tu_clave
 
 La clave solo la lee el proceso principal de la app.
 
+Si usas la IA local, Ollama se cierra al salir de FluentFast y se quita del inicio de Windows (se puede desactivar en **Ajustes**).
+
 ## Privacidad
 
 El progreso se guarda en tu PC (`%APPDATA%\FluentFast\fluentfast-data.json`). Tus grabaciones no salen del PC. La app se conecta a GitHub para buscar actualizaciones, a Hugging Face para descargar una vez el modelo de voz y, solo si configuras una clave, al proveedor de IA.

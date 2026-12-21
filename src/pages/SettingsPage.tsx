@@ -79,6 +79,8 @@ export default function SettingsPage() {
 
       <AiSettings />
 
+      <LocalAiSettings />
+
       <Updates version={version} />
 
       <Section title="Tus datos">
@@ -93,6 +95,33 @@ export default function SettingsPage() {
         FluentFast {version} · Atajos: Espacio pausa, R graba, Alt+1 a Alt+7 cambia de pantalla
       </p>
     </div>
+  )
+}
+
+function LocalAiSettings() {
+  const api = window.electronAPI
+  const [managed, setManaged] = useState(true)
+
+  useEffect(() => {
+    void api?.local.managed().then(setManaged)
+  }, [api])
+
+  return (
+    <Section title="IA local (Ollama)">
+      <Row
+        label="Ollama solo con FluentFast"
+        hint="Si usas la IA local, Ollama se cierra al salir de la app y no arranca con Windows. Desactívalo si usas Ollama para otras cosas."
+      >
+        <Options<string>
+          value={managed ? 'si' : 'no'}
+          onChange={(v) => void api?.local.setManaged(v === 'si').then(setManaged)}
+          options={[
+            ['si', 'Activado'],
+            ['no', 'Desactivado']
+          ]}
+        />
+      </Row>
+    </Section>
   )
 }
 

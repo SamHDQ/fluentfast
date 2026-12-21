@@ -105,6 +105,8 @@ declare global {
         ) => Promise<{ ok: true; text: string } | { ok: false; error: string }>
       }
       local: {
+        managed: () => Promise<boolean>
+        setManaged: (managed: boolean) => Promise<boolean>
         status: () => Promise<{ running: boolean; models: string[] }>
         chat: (
           model: string,
